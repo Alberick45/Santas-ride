@@ -140,7 +140,7 @@
       <div class="panel">
         <h3>How to play</h3>
         <ul>
-          <li><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> or arrow keys to ride the okada</li>
+          <li><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> or arrow keys to move <b>up / left / down / right</b></li>
           <li>Ride into a <b>gift</b> to pick it up (you can carry one at a time)</li>
           <li>Deliver it to the <b>house</b> whose wish bubble matches the name tag</li>
           <li>Chain fast deliveries for <b>combo bonus</b> points</li>
@@ -217,10 +217,13 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.setClearColor(0xcfe8ff, 1);
+renderer.setClearColor(0xf2d9a6, 1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xd9caa0, 60, 170);
+scene.fog = new THREE.Fog(0xecd9a8, 55, 165);
 
 // Orthographic tilted camera for a 3D diorama/top-down feel
 const viewSize = 38;
@@ -243,20 +246,24 @@ window.addEventListener('resize', ()=>{
 });
 
 // ---------- LIGHTING ----------
-const hemi = new THREE.HemisphereLight(0xfff3c9, 0x6b7a4a, 1.05);
+const hemi = new THREE.HemisphereLight(0xfff2c4, 0x7a8a56, 1.15);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d6, 1.15);
+const sun = new THREE.DirectionalLight(0xffe6b0, 1.35);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
-const d=70;
+const d=75;
 sun.shadow.camera.left=-d; sun.shadow.camera.right=d; sun.shadow.camera.top=d; sun.shadow.camera.bottom=-d;
-sun.shadow.camera.near=1; sun.shadow.camera.far=160;
+sun.shadow.camera.near=1; sun.shadow.camera.far=180;
+sun.shadow.bias = -0.0005;
 scene.add(sun);
 scene.add(sun.target);
 
-const ambientWarm = new THREE.AmbientLight(0xffcc88, 0.15);
+const ambientWarm = new THREE.AmbientLight(0xffd59a, 0.22);
 scene.add(ambientWarm);
+const fill = new THREE.DirectionalLight(0xbfdfff, 0.25);
+fill.position.set(-30,40,-20);
+scene.add(fill);
 
 // ---------- AUDIO (simple synth) ----------
 let audioCtx = null;
@@ -325,20 +332,66 @@ function makeSpriteLabel(text, opts={}, scale=0.04){
 }
 
 // ---------- WORLD BUILDING ----------
+function makeGroundTexture(){
+  const c=document.createElement('canvas'); c.width=512; c.height=512;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#caa862'; ctx.fillRect(0,0,512,512);
+  for(let i=0;i<5000;i++){
+    const x=Math.random()*512,y=Math.random()*512,r=Math.random()*2+0.3;
+    const v=Math.floor(Math.random()*40)-20;
+    ctx.fillStyle=`rgb(${202+v},${160+v*0.8},${90+v*0.5})`;
+    ctx.fillRect(x,y,r,r);
+  }
+  // patches
+  for(let i=0;i<40;i++){
+    ctx.fillStyle = Math.random()>0.5 ? 'rgba(120,90,40,0.08)' : 'rgba(255,245,200,0.08)';
+    ctx.beginPath(); ctx.ellipse(Math.random()*512,Math.random()*512,Math.random()*60+20,Math.random()*40+15,Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+  }
+  const tex=new THREE.CanvasTexture(c); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(8,8);
+  tex.colorSpace=THREE.SRGBColorSpace; return tex;
+}
+function makeRoadTexture(){
+  const c=document.createElement('canvas'); c.width=256; c.height=256;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#b56e46'; ctx.fillRect(0,0,256,256);
+  for(let i=0;i<2500;i++){
+    const v=Math.floor(Math.random()*35)-18;
+    ctx.fillStyle=`rgb(${175+v},${104+v*0.7},${64+v*0.5})`;
+    ctx.fillRect(Math.random()*256,Math.random()*256,Math.random()*3+1,Math.random()*3+1);
+  }
+  for(let i=0;i<18;i++){ ctx.fillStyle='rgba(90,50,30,0.12)'; ctx.beginPath(); ctx.ellipse(Math.random()*256,Math.random()*256,Math.random()*30+10,Math.random()*10+5,Math.random()*Math.PI,0,Math.PI*2); ctx.fill(); }
+  const tex=new THREE.CanvasTexture(c); tex.wrapS=tex.wrapT=THREE.RepeatWrapping; tex.repeat.set(2,6);
+  tex.colorSpace=THREE.SRGBColorSpace; return tex;
+}
+const groundTex = makeGroundTexture();
+const roadTex = makeRoadTexture();
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(140,140),
-  new THREE.MeshStandardMaterial({color:0xc9a85a, roughness:1})
+  new THREE.PlaneGeometry(160,160),
+  new THREE.MeshStandardMaterial({map:groundTex, roughness:1, metalness:0})
 );
 ground.rotation.x = -Math.PI/2;
 ground.receiveShadow = true;
 scene.add(ground);
 
+// distant ground
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshStandardMaterial({color:0xbfa05a, roughness:1}));
+outer.rotation.x=-Math.PI/2; outer.position.y=-0.05; outer.receiveShadow=true; scene.add(outer);
+
+// sky/haze dome
+const skyGeo = new THREE.SphereGeometry(180, 24, 16);
+const skyMat = new THREE.MeshBasicMaterial({color:0xf6e3b0, side:THREE.BackSide});
+const sky = new THREE.Mesh(skyGeo, skyMat); sky.position.y=-10; scene.add(sky);
+// sun glow
+const sunGlow = new THREE.Mesh(new THREE.CircleGeometry(18,32), new THREE.MeshBasicMaterial({color:0xfff0b8, transparent:true, opacity:0.35}));
+sunGlow.position.set(-70,55,-60); sunGlow.lookAt(0,0,0); scene.add(sunGlow);
+
 // red dirt roads
 function addRoad(x,z,w,d,rot=0){
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshStandardMaterial({color:0xb06a43, roughness:1}));
+  const tex = roadTex.clone(); tex.repeat.set(Math.max(1,w/10), Math.max(1,d/10)); tex.needsUpdate=true;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d), new THREE.MeshStandardMaterial({map:tex, roughness:1}));
   m.rotation.x=-Math.PI/2; m.rotation.z=rot; m.position.set(x,0.02,z); m.receiveShadow=true; scene.add(m);
   // edge worn
-  const e=new THREE.Mesh(new THREE.PlaneGeometry(w+1.2,d+1.2), new THREE.MeshStandardMaterial({color:0x9a5a38, roughness:1}));
+  const e=new THREE.Mesh(new THREE.PlaneGeometry(w+1.4,d+1.4), new THREE.MeshStandardMaterial({color:0x9a5a38, roughness:1}));
   e.rotation.x=-Math.PI/2; e.rotation.z=rot; e.position.set(x,0.01,z); e.receiveShadow=true; scene.add(e);
 }
 addRoad(0,0,18,120,0);
@@ -956,7 +1009,7 @@ function inEllipse(px,pz, e){
 function resetGame(){
   timeLeft=120; score=0; combo=1; comboTimer=0; deliveredCount=0; shake=0;
   player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
-  playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
+  playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir - Math.PI/2;
   houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; });
   spawnGifts();
   setupDogs();
@@ -1161,71 +1214,64 @@ function handlePowerups(dt){
 }
 // ---------- UPDATE / MOVEMENT ----------
 function updatePlayer(dt){
-  // input
-  let turn = 0;
-  let accel = 0;
+  // input (screen-relative: up = move "away"/north on map, matches camera view)
+  let ix = 0, iz = 0;
   const left = keys['a'] || keys['arrowleft'];
   const right = keys['d'] || keys['arrowright'];
   const up = keys['w'] || keys['arrowup'];
   const down = keys['s'] || keys['arrowdown'];
-  if(left) turn += 1;
-  if(right) turn -= 1;
-  if(up) accel += 1;
-  if(down) accel -= 0.7;
+  if(up)    { ix -= 1; iz -= 1; } // screen up
+  if(down)  { ix += 1; iz += 1; } // screen down
+  if(left)  { ix -= 1; iz += 1; } // screen left
+  if(right) { ix += 1; iz -= 1; } // screen right
+  const len = Math.hypot(ix,iz);
+  if(len>0){ ix/=len; iz/=len; }
 
-  // slick check
+  // slick/haze
   let onSlick = false;
   for(const s of slicks){ if(inEllipse(player.pos.x, player.pos.z, s)){ onSlick=true; break; } }
-  // haze check
   let inHaze = false;
   for(const h of hazes){ if(player.pos.distanceTo(h.pos) < h.r){ inHaze=true; break; } }
 
-  const baseMax = 14;
+  const baseMax = 15.5;
   const maxSpeed = baseMax * (player.boost>0 ? 1.55 : 1) * (inHaze ? 0.78 : 1) * (player.slow>0 ? 0.45 : 1);
-  const turnRate = (onSlick ? 1.2 : 2.6) * (0.7 + Math.min(1, Math.abs(player.speed)/8)*0.5);
+  const accelRate = onSlick ? 10 : 38;
+  const friction = onSlick ? 2.5 : 14;
 
-  if(turn !== 0 && (Math.abs(player.speed) > 0.2 || accel !== 0)){
-    player.dir += turn * turnRate * dt * (player.speed < -0.5 ? -1 : 1);
-  }
-
-  // acceleration
-  const accelRate = onSlick ? 7 : 16;
-  if(accel !== 0){
-    player.speed += accel * accelRate * dt;
+  if(len>0){
+    player.vel.x += ix * accelRate * dt;
+    player.vel.z += iz * accelRate * dt;
+    // face movement direction
+    const targetDir = Math.atan2(ix, iz);
+    let diff = targetDir - player.dir;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    const turnSpeed = onSlick ? 4 : 10;
+    player.dir += diff * Math.min(1, turnSpeed * dt);
   } else {
     // friction
-    const fr = onSlick ? 1.2 : 6.0;
-    if(player.speed > 0) player.speed = Math.max(0, player.speed - fr*dt);
-    if(player.speed < 0) player.speed = Math.min(0, player.speed + fr*dt);
+    const sp = Math.hypot(player.vel.x, player.vel.z);
+    if(sp > 0){
+      const drop = Math.min(sp, friction * dt);
+      player.vel.x -= (player.vel.x/sp) * drop;
+      player.vel.z -= (player.vel.z/sp) * drop;
+    }
   }
+
   // clamp speed
-  player.speed = clamp(player.speed, -5, maxSpeed);
+  const spd = Math.hypot(player.vel.x, player.vel.z);
+  if(spd > maxSpeed){ player.vel.x = player.vel.x/spd*maxSpeed; player.vel.z = player.vel.z/spd*maxSpeed; }
+  player.speed = Math.hypot(player.vel.x, player.vel.z); // for effects/camera
 
-  // extra slip drift
-  if(onSlick && Math.abs(player.speed) > 1){
-    player.vel.x += Math.sin(player.dir + Math.PI/2) * turn * dt * 1.5;
-  }
-
-  // forward movement
-  const forwardX = Math.sin(player.dir) * player.speed;
-  const forwardZ = Math.cos(player.dir) * player.speed;
-  // blend velocity for smoothness
-  player.vel.x = player.vel.x * (onSlick ? 0.96 : 0.82) + forwardX * dt * (onSlick ? 0.18 : 0.55);
-  player.vel.z = player.vel.z * (onSlick ? 0.96 : 0.82) + forwardZ * dt * (onSlick ? 0.18 : 0.55);
-  // cap actual displacement
-  const vlen = Math.hypot(player.vel.x, player.vel.z);
-  const maxStep = maxSpeed * dt * 1.1;
-  if(vlen > maxStep){ player.vel.x = player.vel.x/vlen*maxStep; player.vel.z = player.vel.z/vlen*maxStep; }
-
-  player.pos.x += player.vel.x;
-  player.pos.z += player.vel.z;
+  player.pos.x += player.vel.x * dt;
+  player.pos.z += player.vel.z * dt;
 
   // potholes
   for(const p of potholes){
     const d = player.pos.distanceTo(p.pos);
-    if(d < p.r + 0.8 && Math.abs(player.speed) > 3){
-      player.speed *= 0.55;
-      player.vel.multiplyScalar(0.5);
+    if(d < p.r + 0.8 && player.speed > 3){
+      player.vel.multiplyScalar(0.45);
+      player.speed *= 0.45;
       shake = Math.max(shake, 0.25);
       if(!p._hit || performance.now()-p._hit>600){ p._hit = performance.now(); sfxBump(); showMsg("Pothole! Easy oo...", 900); }
     }
@@ -1233,11 +1279,12 @@ function updatePlayer(dt){
 
   resolveCollisions(player.pos, player.radius);
 
-  // apply to group
+  // apply to group (model faces +X, dir=0 means +Z movement)
   playerGroup.position.copy(player.pos);
-  playerGroup.rotation.y = player.dir;
+  playerGroup.rotation.y = player.dir - Math.PI/2;
   // little lean
-  playerGroup.rotation.z = clamp(-turn * Math.min(1, Math.abs(player.speed)/12) * 0.18, -0.2, 0.2);
+  const leanTarget = len>0 ? clamp(- (ix*Math.cos(player.dir) - iz*Math.sin(player.dir)) * 0.12, -0.2, 0.2) : 0;
+  playerGroup.rotation.z += (leanTarget - playerGroup.rotation.z) * 0.15;
 
   // timers
   if(player.boost>0) player.boost -= dt;
