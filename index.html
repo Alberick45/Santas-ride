@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Save Christmas: Accra Delivery Rush</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Lilita+One&display=swap');
@@ -96,11 +96,33 @@
   #endStats{margin:10px 0 0; font-size:20px; line-height:1.5;}
   .statline{margin:4px 0;}
   .accent{color:#c43222; font-weight:800;}
+  #touchControls{
+    position:fixed; left:0; right:0; bottom:10px; z-index:15; display:none;
+    padding:0 14px; pointer-events:none; justify-content:space-between; align-items:flex-end;
+  }
+  .touchCluster{display:flex; gap:10px; pointer-events:auto; align-items:flex-end;}
+  .touchBtn{
+    width:72px; height:72px; border-radius:18px; border:3px solid rgba(90,59,30,.6);
+    background:rgba(255,248,220,.88); color:#2b1d12; font-size:28px; font-weight:900;
+    box-shadow:0 6px 14px rgba(0,0,0,.18); display:flex; align-items:center; justify-content:center;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  .touchBtn:active,.touchBtn.active{background:#f2c84b; transform:translateY(2px);}
+  .touchBtn.big{width:84px;height:84px;font-size:30px;}
+  .touchStack{display:flex; flex-direction:column; gap:10px;}
   @media (max-width: 800px){
     .grid{grid-template-columns:1fr;}
-    #minimap{width:130px;height:130px;}
-    .hudvalue{font-size:24px;}
-    #quest .big{font-size:18px;}
+    #minimap{width:120px;height:120px;}
+    .hudvalue{font-size:22px;}
+    .hudbox{padding:6px 10px; min-width:90px;}
+    #quest .big{font-size:17px;}
+    #quest{bottom:110px; width:min(320px, calc(100vw - 28px));}
+    #minimapWrap{bottom:110px;}
+  }
+  @media (pointer: coarse){
+    #touchControls{display:flex;}
+    #quest{bottom:110px;}
+    #minimapWrap{bottom:110px;}
   }
 </style>
 </head>
@@ -169,6 +191,19 @@
     <div class="btnrow">
       <button id="startBtn">Start Delivery!</button>
       <div class="small">Tip: plan your route &mdash; combos make the difference. Sound on for vibes.</div>
+    </div>
+  </div>
+</div>
+
+<div id="touchControls" aria-label="Touch controls">
+  <div class="touchCluster">
+    <div class="touchBtn big" id="btnLeft">&#9664;</div>
+    <div class="touchBtn big" id="btnRight">&#9654;</div>
+  </div>
+  <div class="touchCluster">
+    <div class="touchStack">
+      <div class="touchBtn big" id="btnUp">&#9650;</div>
+      <div class="touchBtn big" id="btnDown">&#9660;</div>
     </div>
   </div>
 </div>
@@ -363,6 +398,22 @@ let shake=0;
 const keys = {};
 window.addEventListener('keydown', e=>{ keys[e.key.toLowerCase()]=true; if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault(); });
 window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
+
+// touch controls
+function bindTouch(id, keyName){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const down = (e)=>{ e.preventDefault(); keys[keyName]=true; el.classList.add('active'); ensureAudio(); };
+  const up = (e)=>{ e.preventDefault(); keys[keyName]=false; el.classList.remove('active'); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+  el.addEventListener('pointercancel', up);
+}
+bindTouch('btnUp','arrowup');
+bindTouch('btnDown','arrowdown');
+bindTouch('btnLeft','arrowleft');
+bindTouch('btnRight','arrowright');
 
 function showMsg(text, ms=1600){
   msgEl.textContent=text; msgEl.classList.add('show');
@@ -1181,27 +1232,6 @@ function setupLevel(fresh=false){
   showMsg(fresh ? `Level ${level}: ${lname}! Match gifts to wishes.` : `Level ${level}: ${lname}!`, 2200);
 }
 
-function setupLevel(){
-  // difficulty scales with level
-  timeLeft = Math.max(55, 95 - (level-1)*10);
-  deliveredCount = 0; combo = 1; comboTimer = 0;
-  player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
-  playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
-  carriedVisual.visible = false;
-  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; });
-  spawnGifts();
-  setupDogs();
-  setupSlicks();
-  setupPotholes();
-  setupHazes();
-  setupPowerups();
-  updateHUD();
-  updateQuest();
-  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Harmattan Hustle", "Bronya Master"];
-  const lname = names[level] || `Level ${level}`;
-  showMsg(`Level ${level}: ${lname}!`, 2000);
-}
-
 function nextLevel(){
   level++;
   sfxLevel();
@@ -1226,6 +1256,8 @@ function startGame(){
 
 startBtn.addEventListener('click', startGame);
 restartBtn.addEventListener('click', startGame);
+startBtn.addEventListener('pointerdown', ensureAudio);
+restartBtn.addEventListener('pointerdown', ensureAudio);
 
 function endGame(win){
   running=false;
