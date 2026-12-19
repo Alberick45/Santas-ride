@@ -1304,7 +1304,7 @@ function updatePlayer(dt){
   // turning (can turn while moving; a bit when reversing)
   const moving = Math.abs(player.speed) > 0.4;
   if(moving || up || down){
-    const turnDir = (right?1:0) - (left?1:0); // A turns left, D turns right
+    const turnDir = (left?1:0) - (right?1:0); // A turns left, D turns right
     const speedFactor = clamp(Math.abs(player.speed) / maxSpeed, 0.25, 1);
     const reverseFactor = player.speed < -0.5 ? -1 : 1;
     player.dir += turnDir * turnRate * speedFactor * reverseFactor * dt;
@@ -1356,7 +1356,7 @@ function updatePlayer(dt){
   playerGroup.position.copy(player.pos);
   playerGroup.rotation.y = player.dir;
   // lean into turns
-  const turnDir = (right?1:0) - (left?1:0);
+  const turnDir = (left?1:0) - (right?1:0);
   const leanTarget = clamp(turnDir * clamp(player.speed / maxSpeed, -1, 1) * -0.18, -0.22, 0.22);
   playerGroup.rotation.z += (leanTarget - playerGroup.rotation.z) * 0.12;
 
