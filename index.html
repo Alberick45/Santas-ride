@@ -109,6 +109,7 @@
 
 <div id="hud">
   <div class="hudbar">
+    <div class="hudbox"><div class="hudlabel">Level</div><div class="hudvalue" id="hudLevel">1</div></div>
     <div class="hudbox"><div class="hudlabel">Time</div><div class="hudvalue" id="hudTime">90</div></div>
     <div class="hudbox"><div class="hudlabel">Score</div><div class="hudvalue gold" id="hudScore">0</div></div>
     <div class="hudbox"><div class="hudlabel">Combo</div><div class="hudvalue good" id="hudCombo">x1</div></div>
@@ -147,6 +148,7 @@
           <li>Wrong house? <b>-5 seconds</b> and your combo breaks</li>
           <li>Watch out: <b>stray dogs</b> &amp; <b>harmattan haze</b> slow you down, <b>potholes</b> bump you</li>
           <li>Grab <b>jollof</b> for a speed boost &amp; <b>sobolo</b> for +5 seconds</li>
+          <li>Clear all 6 deliveries to reach the <b>next level</b> (harder, less time!)</li>
         </ul>
       </div>
       <div class="panel">
@@ -194,6 +196,7 @@ const dist2=(a,b)=>{const dx=a.x-b.x, dz=a.z-b.z; return dx*dx+dz*dz;};
 // ---------- DOM ----------
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
+const hudLevel = document.getElementById('hudLevel');
 const hudTime = document.getElementById('hudTime');
 const hudScore = document.getElementById('hudScore');
 const hudCombo = document.getElementById('hudCombo');
@@ -264,37 +267,63 @@ scene.add(fill);
 // ---------- AUDIO (simple synth) ----------
 let audioCtx = null;
 function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }
-function beep(freq=440, dur=0.12, type='sine', vol=0.08, slide=0){
+function beep(freq=440, dur=0.12, type='sine', vol=0.08, slide=0, when=0){
   if(!audioCtx) return;
+  const t = audioCtx.currentTime + when;
   const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
-  o.type=type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-  if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,freq+slide), audioCtx.currentTime+dur);
-  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime+0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+dur);
-  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
+  o.type=type; o.frequency.setValueAtTime(freq, t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,freq+slide), t+dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur);
 }
-function sfxPickup(){ beep(660,.08,'square',.05); setTimeout(()=>beep(990,.1,'square',.05),70); }
-function sfxDeliver(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.12,'triangle',.07), i*70)); }
-function sfxWrong(){ beep(180,.18,'sawtooth',.06,-80); }
-function sfxPower(){ [440,660,880].forEach((f,i)=>setTimeout(()=>beep(f,.1,'sine',.06), i*60)); }
+function sfxPickup(){
+  // pentatonic chime
+  [523.25, 659.25, 783.99, 1046.5].forEach((f,i)=>beep(f,0.14,'sine',0.07,0,i*0.06));
+  [1046.5,1318.5].forEach((f,i)=>beep(f,0.18,'triangle',0.03,0,0.18+i*0.05));
+}
+function sfxDeliver(){
+  // warm carol-like cadence (pentatonic)
+  [392,523.25,659.25,783.99].forEach((f,i)=>beep(f,0.2,'triangle',0.07,0,i*0.09));
+  [1046.5,783.99,1046.5].forEach((f,i)=>beep(f,0.22,'sine',0.05,0,0.38+i*0.1));
+}
+function sfxDrop(){
+  [783.99,659.25,523.25].forEach((f,i)=>beep(f,0.1,'triangle',0.05,0,i*0.05));
+}
+function sfxWrong(){ beep(196,.2,'sawtooth',.06,-60); beep(146.8,.25,'sawtooth',.05,-40,0.05); }
+function sfxPower(){ [440,554.37,659.25,880].forEach((f,i)=>beep(f,.12,'sine',.06,0,i*0.07)); }
 function sfxBump(){ beep(90,.12,'square',.06,-30); }
 function sfxDog(){ beep(220,.08,'sawtooth',.05,120); setTimeout(()=>beep(180,.1,'sawtooth',.05,80),90); }
-function sfxTick(){ beep(880,.05,'square',.03); }
+function sfxTick(){ beep(880,.05,'square',0.035); beep(660,.06,'square',0.02,0,0.04); }
+function sfxLevel(){ [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>beep(f,0.22,'triangle',0.07,0,i*0.1)); }
 
 let musicTimer = null;
 let musicOn = false;
-const melody = [392,523,659,523,587,659,784,659,587,523,440,494,523,392,440,494,523,659,587,523,587,494,392,440];
+// Jingle Bells (public domain) - note, beats
+const JB = [
+  [330,1],[330,1],[330,2],[330,1],[330,1],[330,2],[330,1],[392,1],[262,1.5],[294,0.5],[330,4],
+  [349,1],[349,1],[349,1.5],[349,0.5],[349,1],[330,1],[330,1],[330,0.5],[330,0.5],
+  [330,1],[294,1],[294,1],[330,1],[294,2],[392,2],
+  [330,1],[330,1],[330,2],[330,1],[330,1],[330,2],[330,1],[392,1],[262,1.5],[294,0.5],[330,4],
+  [349,1],[349,1],[349,1.5],[349,0.5],[349,1],[330,1],[330,1],[330,0.5],[330,0.5],
+  [392,1],[392,1],[349,1],[294,1],[262,4]
+];
 let melodyIdx = 0;
 function startMusic(){
   stopMusic(); musicOn=true; melodyIdx=0;
+  const tempo = 210; // ms per beat
   const tick = ()=>{
     if(!musicOn || !audioCtx) return;
-    const f = melody[melodyIdx % melody.length];
-    beep(f, 0.16, 'triangle', 0.022);
-    if(melodyIdx % 4 === 0) beep(f/2, 0.14, 'sine', 0.012);
+    const [f,b] = JB[melodyIdx % JB.length];
+    const dur = Math.max(0.08, b*tempo/1000 - 0.03);
+    beep(f, dur, 'triangle', 0.028);
+    // soft harmony on strong beats
+    if(melodyIdx % 4 === 0) beep(f/2, dur*0.8, 'sine', 0.012);
+    // twinkle
+    if(melodyIdx % 8 === 0) beep(f*2, 0.08, 'sine', 0.008);
     melodyIdx++;
-    musicTimer = setTimeout(tick, 260);
+    musicTimer = setTimeout(tick, b*tempo);
   };
   tick();
 }
@@ -328,6 +357,7 @@ function stopEngine(){
 // ---------- GAME STATE ----------
 const WORLD = {minX:-58, maxX:58, minZ:-58, maxZ:58};
 let running=false, timeLeft=120, score=0, combo=1, comboTimer=0, deliveredCount=0;
+let level=1;
 let lastTime=0;
 let shake=0;
 const keys = {};
@@ -688,8 +718,8 @@ function makeJollofSpot(x,z){
   const umb=new THREE.Mesh(new THREE.ConeGeometry(1.6,0.8,8), new THREE.MeshStandardMaterial({color:0xd9412b,roughness:.9}));
   umb.position.set(1.2,3.4,0); g.add(umb);
   g.position.set(x,0,z); scene.add(g);
-  addCollider(x,z,1.2,1.2);
-  return {group:g, pos:new THREE.Vector3(x,0,z), type:'jollof', radius:2.2, active:true, cooldown:0, baseY:0};
+  // no solid collider - must be collectible
+  return {group:g, pos:new THREE.Vector3(x,0,z), type:'jollof', radius:2.8, active:true, cooldown:0, baseY:0};
 }
 
 function makeSoboloSpot(x,z){
@@ -703,8 +733,8 @@ function makeSoboloSpot(x,z){
   const sign = makeSpriteLabel("SOBOLO", {bg:'#fde7ee',fg:'#a8244f',border:'#a8244f',icon:'🥤',font:'bold 30px "Baloo 2"',w:200,sub:'+5 SECONDS',subFont:'bold 18px "Baloo 2"',subFg:'#1f7a45'}, 0.016);
   sign.position.y=2.8; g.add(sign);
   g.position.set(x,0,z); scene.add(g);
-  addCollider(x,z,1.1,0.9);
-  return {group:g, pos:new THREE.Vector3(x,0,z), type:'sobolo', radius:2.0, active:true, cooldown:0, baseY:0};
+  // no solid collider - must be collectible
+  return {group:g, pos:new THREE.Vector3(x,0,z), type:'sobolo', radius:2.6, active:true, cooldown:0, baseY:0};
 }
 
 function makeRadio(x,z){
@@ -972,11 +1002,15 @@ function makeDog(x,z,axis='x',range=10,speed=4){
 
 function setupDogs(){
   dogs.forEach(d=>scene.remove(d.group)); dogs.length=0;
-  dogs.push(makeDog(-30, 8,'z',10,4.5));
-  dogs.push(makeDog(30,-8,'z',10,4.2));
-  dogs.push(makeDog(10, 24,'x',12,4.8));
-  dogs.push(makeDog(-12,-24,'x',12,4.0));
-  dogs.push(makeDog(48, 18,'z',8,5.2));
+  const defs = [
+    [-30, 8,'z',10,4.5],[30,-8,'z',10,4.2],[10, 24,'x',12,4.8],[-12,-24,'x',12,4.0],[48, 18,'z',8,5.2],
+    [-48,-10,'z',9,5.0],[0, -40,'x',14,5.4],[40, 40,'x',10,5.6]
+  ];
+  const count = Math.min(defs.length, 3 + level); // more dogs each level
+  for(let i=0;i<count;i++){
+    const d=defs[i];
+    dogs.push(makeDog(d[0],d[1],d[2],d[3], d[4] + (level-1)*0.35));
+  }
 }
 
 // slippery "harmattan sand/ice" patches
@@ -1024,7 +1058,9 @@ function makeHaze(x,z){
 }
 function setupHazes(){
   hazes.forEach(h=>scene.remove(h.group)); hazes.length=0;
-  [[-25,0],[25,0],[0,25],[0,-25],[45,-20],[-45,20]].forEach(a=>hazes.push(makeHaze(a[0],a[1])));
+  const defs = [[-25,0],[25,0],[0,25],[0,-25],[45,-20],[-45,20],[-10,40],[10,-40]];
+  const count = Math.min(defs.length, 3 + level);
+  for(let i=0;i<count;i++) hazes.push(makeHaze(defs[i][0], defs[i][1]));
 }
 
 // ---------- POWERUPS ----------
@@ -1035,6 +1071,8 @@ function setupPowerups(){
   powerups.push(makeJollofSpot(-38, -20));
   powerups.push(makeSoboloSpot(-18, -34));
   powerups.push(makeSoboloSpot(36, 30));
+  if(level >= 2) powerups.push(makeJollofSpot(-6, 38));
+  if(level >= 3) powerups.push(makeSoboloSpot(40,-36));
 }
 
 // ---------- GOAL RING / DROP ZONE ----------
@@ -1118,7 +1156,14 @@ function inEllipse(px,pz, e){
 }
 // ---------- GAME LOGIC ----------
 function resetGame(){
-  timeLeft=120; score=0; combo=1; comboTimer=0; deliveredCount=0; shake=0;
+  level=1; score=0; combo=1; comboTimer=0; shake=0;
+  setupLevel(true);
+}
+
+function setupLevel(fresh=false){
+  // difficulty scales with level
+  timeLeft = Math.max(55, 95 - (level-1)*10);
+  deliveredCount = 0; combo = 1; comboTimer = 0;
   player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
   playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
   carriedVisual.visible = false;
@@ -1131,7 +1176,37 @@ function resetGame(){
   setupPowerups();
   updateHUD();
   updateQuest();
-  showMsg("Bronya rush! Pick a gift and match the wish.", 2200);
+  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Harmattan Hustle", "Bronya Master"];
+  const lname = names[level] || `Level ${level}`;
+  showMsg(fresh ? `Level ${level}: ${lname}! Match gifts to wishes.` : `Level ${level}: ${lname}!`, 2200);
+}
+
+function setupLevel(){
+  // difficulty scales with level
+  timeLeft = Math.max(55, 95 - (level-1)*10);
+  deliveredCount = 0; combo = 1; comboTimer = 0;
+  player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
+  playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
+  carriedVisual.visible = false;
+  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; });
+  spawnGifts();
+  setupDogs();
+  setupSlicks();
+  setupPotholes();
+  setupHazes();
+  setupPowerups();
+  updateHUD();
+  updateQuest();
+  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Harmattan Hustle", "Bronya Master"];
+  const lname = names[level] || `Level ${level}`;
+  showMsg(`Level ${level}: ${lname}!`, 2000);
+}
+
+function nextLevel(){
+  level++;
+  sfxLevel();
+  spawnBurst(player.pos.clone().setY(1), 0xffe066, 20, 2.8, 3.5);
+  setupLevel();
 }
 
 function startGame(){
@@ -1173,6 +1248,7 @@ function endGame(win){
   const bonus = Math.max(0, Math.floor(timeLeft)) * 5;
   const total = score + (win ? bonus : 0);
   stats.innerHTML = `
+    <div class="statline">Level reached: <span class="accent">${level}</span></div>
     <div class="statline">Deliveries: <span class="accent">${deliveredCount}/${houses.length}</span></div>
     <div class="statline">Score: <span class="accent">${score}</span>${win?` <span style="color:#6a5644">( + time bonus ${bonus} )</span>`:''}</div>
     <div class="statline">Total: <span class="accent" style="font-size:30px">${total}</span></div>
@@ -1182,6 +1258,7 @@ function endGame(win){
 }
 
 function updateHUD(){
+  hudLevel.textContent = level;
   hudTime.textContent = Math.max(0, Math.ceil(timeLeft));
   hudTime.className = 'hudvalue ' + (timeLeft <= 10 ? 'bad' : (timeLeft <= 25 ? 'gold' : ''));
   hudScore.textContent = score;
@@ -1259,7 +1336,11 @@ function tryDeliver(){
         player.carrying = null;
         updateHUD(); updateQuest();
         if(deliveredCount >= houses.length){
-          setTimeout(()=>endGame(true), 900);
+          const bonus = Math.max(0, Math.floor(timeLeft)) * 10;
+          score += bonus;
+          updateHUD();
+          showMsg(`Level ${level} complete! +${bonus} time bonus. Next level...`, 1800);
+          setTimeout(()=>{ if(running) nextLevel(); }, 1900);
         }
       } else {
         // wrong house
@@ -1272,6 +1353,7 @@ function tryDeliver(){
         showMsg(`❌ Wrong house! That's ${player.carrying.name}'s ${player.carrying.wish}. -5s`, 1700);
         // drop the gift back near player (penalty but not lost)
         dropCarriedGift();
+        sfxDrop();
         updateHUD(); updateQuest();
         if(timeLeft <= 0) endGame(false);
       }
@@ -1309,7 +1391,7 @@ function handlePowerups(dt){
     p.group.position.y = 0.15 + Math.sin(performance.now()*0.003 + p.pos.x)*0.12;
     p.group.rotation.y += dt*0.8;
     const d = player.pos.distanceTo(p.pos);
-    if(d < 2.0){
+    if(d < (p.radius || 2.4)){
       p.active=false; p.group.visible=false; p.cooldown = 18; // respawn
       if(p.type==='jollof'){
         player.boost = 5.5;
