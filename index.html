@@ -127,7 +127,7 @@
 
 <div id="minimapWrap">
   <canvas id="minimap" width="180" height="180"></canvas>
-  <div id="legend">you • gifts • houses</div>
+  <div id="legend">you • gifts • houses • <span style="color:#ffb300;font-weight:800">deliver here</span></div>
 </div>
 
 <div class="overlay" id="startOverlay">
@@ -280,6 +280,50 @@ function sfxWrong(){ beep(180,.18,'sawtooth',.06,-80); }
 function sfxPower(){ [440,660,880].forEach((f,i)=>setTimeout(()=>beep(f,.1,'sine',.06), i*60)); }
 function sfxBump(){ beep(90,.12,'square',.06,-30); }
 function sfxDog(){ beep(220,.08,'sawtooth',.05,120); setTimeout(()=>beep(180,.1,'sawtooth',.05,80),90); }
+function sfxTick(){ beep(880,.05,'square',.03); }
+
+let musicTimer = null;
+let musicOn = false;
+const melody = [392,523,659,523,587,659,784,659,587,523,440,494,523,392,440,494,523,659,587,523,587,494,392,440];
+let melodyIdx = 0;
+function startMusic(){
+  stopMusic(); musicOn=true; melodyIdx=0;
+  const tick = ()=>{
+    if(!musicOn || !audioCtx) return;
+    const f = melody[melodyIdx % melody.length];
+    beep(f, 0.16, 'triangle', 0.022);
+    if(melodyIdx % 4 === 0) beep(f/2, 0.14, 'sine', 0.012);
+    melodyIdx++;
+    musicTimer = setTimeout(tick, 260);
+  };
+  tick();
+}
+function stopMusic(){ musicOn=false; clearTimeout(musicTimer); musicTimer=null; }
+
+let engineOsc=null, engineGain=null;
+function startEngine(){
+  if(!audioCtx || engineOsc) return;
+  engineOsc = audioCtx.createOscillator();
+  engineGain = audioCtx.createGain();
+  const filt = audioCtx.createBiquadFilter();
+  filt.type='lowpass'; filt.frequency.value = 420;
+  engineOsc.type='sawtooth';
+  engineOsc.frequency.value = 70;
+  engineGain.gain.value = 0.0001;
+  engineOsc.connect(filt); filt.connect(engineGain); engineGain.connect(audioCtx.destination);
+  engineOsc.start();
+}
+function updateEngine(){
+  if(!engineGain || !audioCtx || !engineOsc) return;
+  const moving = Math.abs(player.speed) > 0.5;
+  const targetVol = moving ? (0.01 + Math.min(0.02, Math.abs(player.speed)/18*0.02)) : 0.0001;
+  engineGain.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.08);
+  engineOsc.frequency.setTargetAtTime(58 + Math.abs(player.speed)*5.5, audioCtx.currentTime, 0.08);
+}
+function stopEngine(){
+  try{ if(engineOsc) engineOsc.stop(); }catch(e){}
+  engineOsc=null; engineGain=null;
+}
 
 // ---------- GAME STATE ----------
 const WORLD = {minX:-58, maxX:58, minZ:-58, maxZ:58};
@@ -1099,6 +1143,8 @@ function startGame(){
   quest.style.display='block';
   minimapWrap.style.display='block';
   running=true;
+  startMusic();
+  startEngine();
   lastTime = performance.now();
   requestAnimationFrame(loop);
 }
@@ -1108,6 +1154,8 @@ restartBtn.addEventListener('click', startGame);
 
 function endGame(win){
   running=false;
+  stopMusic();
+  stopEngine();
   hud.style.display='none';
   quest.style.display='none';
   minimapWrap.style.display='none';
@@ -1498,8 +1546,22 @@ function drawMinimap(){
 
   // houses
   for(const house of houses){
-    mm.fillStyle = house.delivered ? '#6fdc86' : '#4a8fe7';
-    mm.beginPath(); mm.arc(mx(house.anchor.x), mz(house.anchor.z), 5, 0, Math.PI*2); mm.fill();
+    const isTarget = player.carrying && player.carrying.name === house.name && !house.delivered;
+    if(isTarget){
+      const pulse = 6 + Math.sin(performance.now()*0.01)*2;
+      mm.fillStyle = 'rgba(255,224,74,0.45)';
+      mm.beginPath(); mm.arc(mx(house.anchor.x), mz(house.anchor.z), pulse+5, 0, Math.PI*2); mm.fill();
+      mm.strokeStyle = '#ff8a00';
+      mm.lineWidth = 2;
+      mm.beginPath(); mm.arc(mx(house.anchor.x), mz(house.anchor.z), pulse+2, 0, Math.PI*2); mm.stroke();
+    }
+    mm.fillStyle = house.delivered ? '#6fdc86' : (isTarget ? '#ffb300' : '#4a8fe7');
+    mm.beginPath(); mm.arc(mx(house.anchor.x), mz(house.anchor.z), isTarget?6.5:4.5, 0, Math.PI*2); mm.fill();
+    if(isTarget){
+      mm.fillStyle = '#7a2d1d';
+      mm.font = 'bold 9px sans-serif';
+      mm.fillText('DELIVER', mx(house.anchor.x)-16, mz(house.anchor.z)-10);
+    }
   }
   // gifts
   for(const g of gifts){
@@ -1525,6 +1587,13 @@ function loop(now){
   // timers
   timeLeft -= dt;
   if(comboTimer > 0){ comboTimer -= dt; if(comboTimer <= 0){ comboTimer=0; combo=1; } }
+  updateEngine();
+  // low-time tick
+  if(timeLeft <= 10 && timeLeft > 0){
+    if(!loop._tickBucket) loop._tickBucket = 11;
+    const b = Math.ceil(timeLeft);
+    if(b < loop._tickBucket){ loop._tickBucket = b; sfxTick(); }
+  } else { loop._tickBucket = 11; }
 
   updatePlayer(dt);
   updateDogs(dt);
