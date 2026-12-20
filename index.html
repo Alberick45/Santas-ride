@@ -17,8 +17,8 @@
     --shadow:0 10px 30px rgba(43,29,18,.18);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:#d9c27a;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);}
-  #game{display:block;width:100vw;height:100vh;}
+  html,body{margin:0;height:100%;overflow:hidden;background:#d9c27a;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none;}
+  #game{display:block;width:100vw;height:100vh;touch-action:none;}
   .overlay{
     position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(ellipse at top, rgba(255,248,220,.72), rgba(74,52,22,.45));
@@ -391,7 +391,7 @@ function stopEngine(){
 
 // ---------- GAME STATE ----------
 const WORLD = {minX:-58, maxX:58, minZ:-58, maxZ:58};
-let running=false, timeLeft=120, score=0, combo=1, comboTimer=0, deliveredCount=0;
+let running=false, timeLeft=120, score=0, combo=1, comboTimer=0, deliveredCount=0, totalDeliveriesThisLevel=6;
 let level=1;
 let lastTime=0;
 let shake=0;
@@ -1004,22 +1004,41 @@ function makeGift(def, x, z){
   ring.rotation.x=-Math.PI/2; ring.position.y=0.05; g.add(ring);
 
   g.position.set(x,0,z);
+  // guide beam (used in level 1)
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.25,5,10), new THREE.MeshBasicMaterial({color:0xfff06a, transparent:true, opacity:0.35}));
+  beam.position.set(x,2.5,z); beam.visible=false;
+  scene.add(beam);
+
   scene.add(g);
-  return {name:def.name, wish:def.wish, forHouse:def.name, group:g, pos:new THREE.Vector3(x,0,z), home:new THREE.Vector3(x,0,z), active:true, tagSprite:tag, ring, bob:rand(0,Math.PI*2)};
+  return {name:def.name, wish:def.wish, forHouse:def.name, group:g, pos:new THREE.Vector3(x,0,z), home:new THREE.Vector3(x,0,z), active:true, tagSprite:tag, ring, bob:rand(0,Math.PI*2), _beam:beam};
 }
 
 const giftSpawns = [
   {x:-18,z:-18},{x:20,z:-15},{x:-20,z:18},{x:22,z:18},{x:0,z:-28},{x:0,z:28},{x:-40,z:0},{x:40,z:0}
 ];
+function giftCountForLevel(l){
+  if(l===1) return 3;
+  if(l===2) return 4;
+  if(l===3) return 5;
+  if(l===4) return 4;
+  if(l===5) return 6;
+  if(l===6) return 6;
+  return 6;
+}
 function spawnGifts(){
   // clear old
-  gifts.forEach(g=>scene.remove(g.group));
+  gifts.forEach(g=>{ scene.remove(g.group); if(g._beam) scene.remove(g._beam); });
   gifts.length=0;
-  const shuffled = [...houseDefs].sort(()=>Math.random()-0.5);
-  const spots = [...giftSpawns].sort(()=>Math.random()-0.5);
+  const count = Math.min(houseDefs.length, giftCountForLevel(level));
+  totalDeliveriesThisLevel = count;
+  const shuffled = [...houseDefs].sort(()=>Math.random()-0.5).slice(0,count);
+  // level 1: keep spawns close and central
+  const spotsSrc = level===1 ? [{x:-14,z:-8},{x:14,z:-10},{x:0,z:18},{x:-10,z:16},{x:12,z:14}] : giftSpawns;
+  const spots = [...spotsSrc].sort(()=>Math.random()-0.5);
   shuffled.forEach((def,i)=>{
     const sp=spots[i%spots.length];
-    const jitterX = rand(-2.5,2.5), jitterZ=rand(-2.5,2.5);
+    const jitter = level===1 ? 1.2 : 2.5;
+    const jitterX = rand(-jitter,jitter), jitterZ=rand(-jitter,jitter);
     const gx=clamp(sp.x+jitterX, WORLD.minX+6, WORLD.maxX-6);
     const gz=clamp(sp.z+jitterZ, WORLD.minZ+6, WORLD.maxZ-6);
     gifts.push(makeGift(def,gx,gz));
@@ -1053,14 +1072,15 @@ function makeDog(x,z,axis='x',range=10,speed=4){
 
 function setupDogs(){
   dogs.forEach(d=>scene.remove(d.group)); dogs.length=0;
+  if(level < 3) return; // introduce dogs from level 3
   const defs = [
-    [-30, 8,'z',10,4.5],[30,-8,'z',10,4.2],[10, 24,'x',12,4.8],[-12,-24,'x',12,4.0],[48, 18,'z',8,5.2],
-    [-48,-10,'z',9,5.0],[0, -40,'x',14,5.4],[40, 40,'x',10,5.6]
+    [-30, 8,'z',10,4.2],[30,-8,'z',10,4.0],[10, 24,'x',12,4.4],[-12,-24,'x',12,3.8],[48, 18,'z',8,4.8],
+    [-48,-10,'z',9,4.6],[0, -40,'x',14,5.0],[40, 40,'x',10,5.0]
   ];
-  const count = Math.min(defs.length, 3 + level); // more dogs each level
+  const count = Math.min(defs.length, 2 + (level-2));
   for(let i=0;i<count;i++){
     const d=defs[i];
-    dogs.push(makeDog(d[0],d[1],d[2],d[3], d[4] + (level-1)*0.35));
+    dogs.push(makeDog(d[0],d[1],d[2],d[3], d[4] + (level-3)*0.25));
   }
 }
 
@@ -1077,7 +1097,11 @@ function makeSlick(x,z,rx=3.2,rz=2.4){
 }
 function setupSlicks(){
   slicks.forEach(s=>scene.remove(s.group)); slicks.length=0;
-  [[-15,0,3.5,2.2],[15,5,3.2,2.4],[ -5,20,2.8,2.2],[8,-20,3.4,2.4],[-35,-18,3.0,2.0],[35,18,3.2,2.2],[0,0,2.6,2.0]].forEach(a=>slicks.push(makeSlick(...a)));
+  // slick dust patches from level 4 (kept subtle)
+  if(level < 4) return;
+  const defs = [[-15,0,3.5,2.2],[15,5,3.2,2.4],[ -5,20,2.8,2.2],[8,-20,3.4,2.4],[-35,-18,3.0,2.0],[35,18,3.2,2.2],[0,0,2.6,2.0]];
+  const count = Math.min(defs.length, 2 + (level-3));
+  defs.slice(0,count).forEach(a=>slicks.push(makeSlick(...a)));
 }
 
 // potholes
@@ -1091,7 +1115,10 @@ function makePothole(x,z,r=1.2){
 }
 function setupPotholes(){
   potholes.forEach(p=>p.meshes.forEach(m=>scene.remove(m))); potholes.length=0;
-  [[-8,-8,1.1],[12, -2,1.3],[-18, 26,1.0],[28, -30,1.2],[-32, -6,1.0],[6, 12,1.1],[34, 6,1.0]].forEach(a=>makePothole(...a));
+  if(level < 2) return; // introduce potholes from level 2
+  const defs = [[-8,-8,1.1],[12, -2,1.3],[-18, 26,1.0],[28, -30,1.2],[-32, -6,1.0],[6, 12,1.1],[34, 6,1.0],[-44,10,1.2],[44,-18,1.1]];
+  const count = Math.min(defs.length, 2 + (level-1));
+  defs.slice(0,count).forEach(a=>makePothole(...a));
 }
 
 // harmattan haze clouds
@@ -1109,8 +1136,9 @@ function makeHaze(x,z){
 }
 function setupHazes(){
   hazes.forEach(h=>scene.remove(h.group)); hazes.length=0;
+  if(level < 6) return; // harmattan haze only in later levels
   const defs = [[-25,0],[25,0],[0,25],[0,-25],[45,-20],[-45,20],[-10,40],[10,-40]];
-  const count = Math.min(defs.length, 3 + level);
+  const count = Math.min(defs.length, 2 + (level-5));
   for(let i=0;i<count;i++) hazes.push(makeHaze(defs[i][0], defs[i][1]));
 }
 
@@ -1119,11 +1147,13 @@ const powerups = [];
 function setupPowerups(){
   powerups.forEach(p=>scene.remove(p.group)); powerups.length=0;
   powerups.push(makeJollofSpot(18, 8));
-  powerups.push(makeJollofSpot(-38, -20));
   powerups.push(makeSoboloSpot(-18, -34));
-  powerups.push(makeSoboloSpot(36, 30));
-  if(level >= 2) powerups.push(makeJollofSpot(-6, 38));
-  if(level >= 3) powerups.push(makeSoboloSpot(40,-36));
+  if(level >= 2){
+    powerups.push(makeJollofSpot(-38, -20));
+    powerups.push(makeSoboloSpot(36, 30));
+  }
+  if(level >= 3) powerups.push(makeJollofSpot(-6, 38));
+  if(level >= 4) powerups.push(makeSoboloSpot(40,-36));
 }
 
 // ---------- GOAL RING / DROP ZONE ----------
@@ -1134,6 +1164,8 @@ function addDropRings(){
     const ring=new THREE.Mesh(new THREE.RingGeometry(1.6,2.1,28), new THREE.MeshBasicMaterial({color:0x4ad66a,transparent:true,opacity:0.0,side:THREE.DoubleSide}));
     ring.rotation.x=-Math.PI/2; ring.position.set(h.anchor.x,0.06,h.anchor.z);
     scene.add(ring); dropRings.push(ring); h.ring=ring;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,5.5,10), new THREE.MeshBasicMaterial({color:0x7CFF8A, transparent:true, opacity:0.35}));
+    beam.position.set(h.anchor.x,2.8,h.anchor.z); beam.visible=false; scene.add(beam); h._beam = beam;
   });
 }
 addDropRings();
@@ -1212,8 +1244,9 @@ function resetGame(){
 }
 
 function setupLevel(fresh=false){
-  // difficulty scales with level
-  timeLeft = Math.max(55, 95 - (level-1)*10);
+  // difficulty scales with level (level 1 is generous learning round)
+  const times = {1: 170, 2: 130, 3: 115, 4: 120, 5: 110, 6: 100, 7: 95};
+  timeLeft = times[level] || Math.max(70, 105 - (level-1)*5);
   deliveredCount = 0; combo = 1; comboTimer = 0;
   player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
   playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
@@ -1227,9 +1260,10 @@ function setupLevel(fresh=false){
   setupPowerups();
   updateHUD();
   updateQuest();
-  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Harmattan Hustle", "Bronya Master"];
+  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Market Breather", "Trotro Traffic", "Harmattan Hustle", "Christmas Eve Rush"];
   const lname = names[level] || `Level ${level}`;
-  showMsg(fresh ? `Level ${level}: ${lname}! Match gifts to wishes.` : `Level ${level}: ${lname}!`, 2200);
+  const tip = level===1 ? "Easy round: learn to ride and deliver." : (level===2 ? "Watch for potholes!" : (level===3 ? "Stray dogs on the road!" : "Go!"));
+  showMsg(`${fresh? '':'Next! '}Level ${level}: ${lname} ? ${tip}`, 2600);
 }
 
 function nextLevel(){
@@ -1281,7 +1315,7 @@ function endGame(win){
   const total = score + (win ? bonus : 0);
   stats.innerHTML = `
     <div class="statline">Level reached: <span class="accent">${level}</span></div>
-    <div class="statline">Deliveries: <span class="accent">${deliveredCount}/${houses.length}</span></div>
+    <div class="statline">Deliveries this level: <span class="accent">${deliveredCount}/${totalDeliveriesThisLevel}</span></div>
     <div class="statline">Score: <span class="accent">${score}</span>${win?` <span style="color:#6a5644">( + time bonus ${bonus} )</span>`:''}</div>
     <div class="statline">Total: <span class="accent" style="font-size:30px">${total}</span></div>
     <div class="statline" style="margin-top:10px;color:#5a4634;font-size:16px">Best trick: chain deliveries fast for combos. Jollof = speed, sobolo = +time.</div>
@@ -1296,7 +1330,7 @@ function updateHUD(){
   hudScore.textContent = score;
   hudCombo.textContent = 'x'+combo;
   hudCombo.className = 'hudvalue ' + (combo>1 ? 'good' : '');
-  hudDelivered.textContent = `${deliveredCount}/${houses.length}`;
+  hudDelivered.textContent = `${deliveredCount}/${totalDeliveriesThisLevel}`;
   hudCarrying.textContent = player.carrying ? `${player.carrying.name} (${player.carrying.wish})` : 'Nothing';
 }
 
@@ -1329,7 +1363,8 @@ function tryPickup(){
   for(const g of gifts){
     if(!g.active) continue;
     const d = player.pos.distanceTo(g.pos);
-    if(d < 2.2){
+    const pickR = level===1 ? 3.0 : 2.4;
+    if(d < pickR){
       g.active=false;
       g.group.visible=false;
       player.carrying = g;
@@ -1347,7 +1382,8 @@ function tryDeliver(){
   for(const h of houses){
     if(h.delivered) continue;
     const d = player.pos.distanceTo(h.anchor);
-    if(d < 3.2){
+    const deliverR = level===1 ? 4.8 : 3.8;
+    if(d < deliverR){
       if(player.carrying.name === h.name){
         // correct
         h.delivered=true;
@@ -1357,7 +1393,7 @@ function tryDeliver(){
         comboTimer = 12; // seconds to keep combo
         const gained = 100 * combo;
         score += gained;
-        timeLeft += 2; // small reward
+        timeLeft += (level===1 ? 8 : 5); // reward time per delivery
         // visuals
         h.wishSprite.material.opacity = 0.35;
         h.ring.material.opacity = 0.9;
@@ -1367,7 +1403,7 @@ function tryDeliver(){
         showMsg(`✅ Delivered ${h.wish} to ${h.name}! +${gained} ${combo>1?`(combo x${combo})`:''}`, 1700);
         player.carrying = null;
         updateHUD(); updateQuest();
-        if(deliveredCount >= houses.length){
+        if(deliveredCount >= totalDeliveriesThisLevel){
           const bonus = Math.max(0, Math.floor(timeLeft)) * 10;
           score += bonus;
           updateHUD();
@@ -1376,13 +1412,13 @@ function tryDeliver(){
         }
       } else {
         // wrong house
-        timeLeft = Math.max(0, timeLeft - 5);
+        timeLeft = Math.max(0, timeLeft - (level===1 ? 2 : 5));
         combo = 1; comboTimer = 0;
-        score = Math.max(0, score - 25);
-        shake = 0.5;
+        score = Math.max(0, score - (level===1 ? 10 : 25));
+        shake = 0.35;
         sfxWrong();
         spawnBurst(new THREE.Vector3(h.anchor.x,0.8,h.anchor.z), 0xff5a4a, 10, 2.2, 2.2);
-        showMsg(`❌ Wrong house! That's ${player.carrying.name}'s ${player.carrying.wish}. -5s`, 1700);
+        showMsg(`❌ Wrong house! That's ${player.carrying.name}'s ${player.carrying.wish}. -${level===1?2:5}s`, 1700);
         // drop the gift back near player (penalty but not lost)
         dropCarriedGift();
         sfxDrop();
@@ -1424,7 +1460,7 @@ function handlePowerups(dt){
     p.group.rotation.y += dt*0.8;
     const d = player.pos.distanceTo(p.pos);
     if(d < (p.radius || 2.4)){
-      p.active=false; p.group.visible=false; p.cooldown = 18; // respawn
+      p.active=false; p.group.visible=false; p.cooldown = 16; // respawn
       if(p.type==='jollof'){
         player.boost = 5.5;
         score += 20;
@@ -1438,6 +1474,8 @@ function handlePowerups(dt){
         showMsg("🥤 Sobolo! +5 seconds!", 1400);
         spawnBurst(p.pos.clone().setY(0.8), 0xff6f9a, 14, 2.0, 2.6);
       }
+      // time bonus for any pickup as a small reward
+      if(level===1) timeLeft = Math.min(200, timeLeft + 2);
       updateHUD();
     }
   }
@@ -1543,16 +1581,16 @@ function updateDogs(dt){
     const dd = Math.hypot(dx,dz);
     if(dd < 1.8 && player.invuln <= 0){
       player.invuln = 1.5;
-      player.slow = 1.2;
-      player.speed *= 0.2;
+      player.slow = 1.0;
+      player.speed *= 0.35;
       player.vel.x += (dx/(dd||1))*0.8;
       player.vel.z += (dz/(dd||1))*0.8;
-      timeLeft = Math.max(0, timeLeft - 2);
+      timeLeft = Math.max(0, timeLeft - (level<=3 ? 1 : 2));
       combo = 1; comboTimer = 0;
-      shake = 0.35;
+      shake = 0.28;
       sfxDog();
       spawnBurst(new THREE.Vector3(d.group.position.x,0.6,d.group.position.z), 0xc28a5a, 8, 1.5, 2.0);
-      showMsg("🐕 Stray dog! -2s (watch the road)", 1300);
+      showMsg(level<=3 ? "Stray dog! Slow down oo..." : "🐕 Stray dog! -2s (watch the road)", 1300);
       updateHUD();
       if(timeLeft <= 0) endGame(false);
     }
@@ -1582,6 +1620,16 @@ function updateGifts(dt){
     g.group.rotation.y += dt*0.8;
     g.ring.material.opacity = 0.45 + Math.sin(t + g.bob)*0.2;
     g.ring.scale.setScalar(1 + Math.sin(t*1.5 + g.bob)*0.06);
+
+    // level 1 guide beam above nearest gift
+    if(g._beam){
+      const isTarget = (level===1 && !player.carrying && nearestActiveGift() === g);
+      g._beam.visible = isTarget;
+      if(isTarget){
+        g._beam.position.set(g.pos.x, 2.5 + Math.sin(t*2)*0.3, g.pos.z);
+        g._beam.material.opacity = 0.35 + Math.sin(t*3)*0.15;
+      }
+    }
   }
 }
 
@@ -1609,6 +1657,13 @@ function updateDropRings(dt){
     h.ring.material.opacity = isTarget ? (0.55 + Math.sin(t*2)*0.2) : (near && !player.carrying ? 0.12 : 0.0);
     h.ring.material.color.setHex(isTarget ? 0x57f07a : 0xfff08a);
     h.ring.scale.setScalar(isTarget ? 1 + Math.sin(t*2)*0.05 : 1);
+    if(h._beam){
+      h._beam.visible = !!isTarget;
+      if(isTarget){
+        h._beam.position.set(h.anchor.x, 2.8 + Math.sin(t*2)*0.3, h.anchor.z);
+        h._beam.material.opacity = 0.35 + Math.sin(t*3)*0.15;
+      }
+    }
   });
 }
 
@@ -1725,7 +1780,7 @@ function loop(now){
   renderer.render(scene, camera);
 
   if(timeLeft <= 0){
-    endGame(deliveredCount >= houses.length);
+    endGame(deliveredCount >= totalDeliveriesThisLevel);
     return;
   }
   requestAnimationFrame(loop);
