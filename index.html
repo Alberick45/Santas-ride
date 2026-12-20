@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Save Christmas: Accra Delivery Rush</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Lilita+One&display=swap');
@@ -18,40 +18,44 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;overflow:hidden;background:#d9c27a;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);touch-action:none;overscroll-behavior:none;}
-  #game{display:block;width:100vw;height:100vh;touch-action:none;}
+  body{position:fixed;inset:0;width:100%;height:100%;}
+  #appRoot{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;}
+  #game{display:block;width:100%;height:100%;touch-action:none;}
   .overlay{
-    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;
     background:radial-gradient(ellipse at top, rgba(255,248,220,.72), rgba(74,52,22,.45));
-    z-index:20;padding:20px;
+    z-index:20;padding:max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   }
   .card{
     width:min(860px, 96vw); background:linear-gradient(180deg,#fffaf0,#f7e7bf);
     border:4px solid #5a3b1e;border-radius:28px; box-shadow:var(--shadow);
-    padding:28px 28px 22px; position:relative; overflow:hidden;
+    padding:clamp(14px,2.2vw,28px) clamp(14px,2.2vw,28px) clamp(12px,2vw,22px); position:relative; overflow:visible;
+    margin:auto;
   }
   .card:before{
     content:""; position:absolute; inset:-40px auto auto -40px; width:180px;height:180px;border-radius:50%;
     background:rgba(242,183,5,.25);
   }
   .title{
-    font-family:'Lilita One',cursive; font-size:clamp(38px,6vw,72px); line-height:.95; margin:0;
+    font-family:'Lilita One',cursive; font-size:clamp(30px,5.2vw,72px); line-height:.95; margin:0;
     color:#c43222; text-shadow:3px 3px 0 #f6d36a, 5px 5px 0 rgba(0,0,0,.08);
     letter-spacing:1px;
   }
-  .subtitle{font-size:clamp(18px,2.4vw,28px); margin:8px 0 10px; font-weight:800; color:#2f6a3a;}
-  .lede{font-size:18px; line-height:1.35; margin:10px 0 16px; max-width:760px;}
-  .grid{display:grid; grid-template-columns:1.2fr .8fr; gap:18px; align-items:stretch;}
+  .subtitle{font-size:clamp(15px,2.1vw,28px); margin:6px 0 8px; font-weight:800; color:#2f6a3a;}
+  .lede{font-size:clamp(14px,1.7vw,18px); line-height:1.3; margin:8px 0 12px; max-width:760px;}
+  .grid{display:grid; grid-template-columns:1.2fr .8fr; gap:14px; align-items:stretch;}
   .panel{
-    background:rgba(255,255,255,.55); border:2px solid rgba(90,59,30,.18); border-radius:18px; padding:14px 16px;
+    background:rgba(255,255,255,.55); border:2px solid rgba(90,59,30,.18); border-radius:18px; padding:12px 14px;
   }
-  .panel h3{margin:0 0 8px; font-size:20px; color:#7a2d1d;}
+  .panel h3{margin:0 0 8px; font-size:clamp(16px,2vw,20px); color:#7a2d1d;}
   .panel ul{margin:0; padding-left:20px;}
-  .panel li{margin:6px 0; line-height:1.25;}
+  .panel li{margin:5px 0; line-height:1.2; font-size:clamp(13px,1.6vw,16px);}
   .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
-  .chip{background:#fff;border:2px solid #ecd89a;border-radius:999px;padding:6px 10px;font-weight:700;font-size:14px;}
-  .btnrow{display:flex; gap:12px; align-items:center; margin-top:18px; flex-wrap:wrap;}
+  .chip{background:#fff;border:2px solid #ecd89a;border-radius:999px;padding:6px 10px;font-weight:700;font-size:13px;}
+  .btnrow{display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap;}
   button{
-    font-family:'Lilita One',cursive; font-size:28px; padding:14px 28px; border:none; border-radius:16px;
+    font-family:'Lilita One',cursive; font-size:clamp(20px,2.6vw,28px); padding:12px 22px; border:none; border-radius:16px;
     background:linear-gradient(180deg,#e34a36,#b92d1f); color:#fff8ea; cursor:pointer;
     box-shadow:0 6px 0 #7f1f16, 0 12px 18px rgba(0,0,0,.18); transform:translateY(0); transition:.08s;
   }
@@ -97,8 +101,8 @@
   .statline{margin:4px 0;}
   .accent{color:#c43222; font-weight:800;}
   #touchControls{
-    position:fixed; left:0; right:0; bottom:10px; z-index:15; display:none;
-    padding:0 14px; pointer-events:none; justify-content:space-between; align-items:flex-end;
+    position:fixed; left:0; right:0; bottom:max(10px, env(safe-area-inset-bottom)); z-index:15; display:none;
+    padding:0 12px; pointer-events:none; justify-content:space-between; align-items:flex-end;
   }
   .touchCluster{display:flex; gap:10px; pointer-events:auto; align-items:flex-end;}
   .touchBtn{
@@ -110,23 +114,75 @@
   .touchBtn:active,.touchBtn.active{background:#f2c84b; transform:translateY(2px);}
   .touchBtn.big{width:84px;height:84px;font-size:30px;}
   .touchStack{display:flex; flex-direction:column; gap:10px;}
-  @media (max-width: 800px){
+  #joystickZone{
+    position:relative; width:150px; height:150px; pointer-events:auto; touch-action:none;
+  }
+  #joyBase{
+    position:absolute; left:50%; top:50%; width:128px; height:128px; margin:-64px 0 0 -64px;
+    border-radius:50%; background:rgba(255,248,220,.45); border:3px solid rgba(90,59,30,.45);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);
+  }
+  #joyKnob{
+    position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px;
+    border-radius:50%; background:rgba(255,248,220,.92); border:3px solid rgba(90,59,30,.7);
+    box-shadow:0 6px 14px rgba(0,0,0,.18); transform:translate(0px,0px);
+  }
+  #touchHint{position:fixed;left:50%;bottom:max(168px, calc(env(safe-area-inset-bottom) + 150px));transform:translateX(-50%);background:rgba(43,29,18,.7);color:#fff8e8;padding:6px 10px;border-radius:999px;font-size:12px;z-index:15;display:none;pointer-events:none;}
+  @media (max-width: 900px), (max-height: 760px){
+    .grid{grid-template-columns:1fr;gap:8px;}
+    .lede{display:none;}
+    .chips{display:none;}
+    #minimap{width:96px;height:96px;}
+    .hudbar{gap:6px;}
+    .hudvalue{font-size:18px;}
+    .hudbox{padding:5px 8px; min-width:72px;border-width:2px;}
+    .hudlabel{font-size:10px;}
+    #quest{bottom:124px; width:min(300px, calc(100vw - 20px)); padding:8px 10px;}
+    #quest .big{font-size:15px;}
+    #quest .muted{font-size:12px;}
+    #minimapWrap{bottom:124px; padding:6px;}
+    #dirArrow{bottom:138px;}
+    .card{border-radius:20px;}
+    .panel{padding:10px 12px;}
+    .panel li{margin:4px 0;}
+  }
+  @media (max-height: 760px){
+    .overlay{align-items:flex-start;padding-top:max(8px, env(safe-area-inset-top));padding-bottom:max(8px, env(safe-area-inset-bottom));}
+    .card{margin:0 auto;}
+    .title{font-size:clamp(24px,5.5vw,44px);}
+    .subtitle{font-size:13px;margin:2px 0 4px;}
+    .panel ul{padding-left:16px;}
+    .btnrow{margin-top:8px;}
+  }
+  @media (max-height: 700px){
+    .vibe-panel{display:none;}
     .grid{grid-template-columns:1fr;}
-    #minimap{width:120px;height:120px;}
-    .hudvalue{font-size:22px;}
-    .hudbox{padding:6px 10px; min-width:90px;}
-    #quest .big{font-size:17px;}
-    #quest{bottom:110px; width:min(320px, calc(100vw - 28px));}
-    #minimapWrap{bottom:110px;}
+    .panel li{margin:3px 0;font-size:12px;line-height:1.2;}
+    .card{padding:12px;}
+  }
+  @media (max-height: 500px) and (orientation: landscape){
+    .overlay{align-items:flex-start;}
+    .grid{grid-template-columns:1fr 1fr;gap:8px;}
+    .lede{display:none;}
+    .title{font-size:clamp(24px,4vw,44px);}
+    .subtitle{font-size:13px;margin:2px 0 4px;}
+    .panel{padding:8px 10px;}
+    .panel li{margin:2px 0;font-size:11px;line-height:1.15;}
+    .btnrow{margin-top:8px;}
+    button{padding:9px 14px;font-size:20px;}
+    #quest{max-width:260px;bottom:96px;}
+    #minimapWrap{bottom:96px;}
   }
   @media (pointer: coarse){
     #touchControls{display:flex;}
-    #quest{bottom:110px;}
-    #minimapWrap{bottom:110px;}
+    #quest{bottom:calc(max(10px, env(safe-area-inset-bottom)) + 150px);}
+    #minimapWrap{bottom:calc(max(10px, env(safe-area-inset-bottom)) + 150px);}
+    #dirArrow{bottom:calc(max(10px, env(safe-area-inset-bottom)) + 170px);}
   }
 </style>
 </head>
 <body>
+<div id="appRoot">
 <canvas id="game"></canvas>
 
 <div id="hud">
@@ -193,7 +249,7 @@
           <li>Clear all 6 deliveries to reach the <b>next level</b> (harder, less time!)</li>
         </ul>
       </div>
-      <div class="panel">
+      <div class="panel vibe-panel">
         <h3>The vibe</h3>
         <ul>
           <li>Accra/Tarkwa neighbourhood: kiosks, compound houses, a trotro stop, and a Christmas-lit church</li>
@@ -216,17 +272,18 @@
 </div>
 
 <div id="touchControls" aria-label="Touch controls">
-  <div class="touchCluster">
-    <div class="touchBtn big" id="btnLeft">&#9664;</div>
-    <div class="touchBtn big" id="btnRight">&#9654;</div>
+  <div id="joystickZone" aria-label="Joystick">
+    <div id="joyBase"></div>
+    <div id="joyKnob"></div>
   </div>
   <div class="touchCluster">
     <div class="touchStack">
-      <div class="touchBtn big" id="btnUp">&#9650;</div>
-      <div class="touchBtn big" id="btnDown">&#9660;</div>
+      <div class="touchBtn big" id="btnHorn" title="Horn">??</div>
+      <div class="touchBtn big" id="btnBrake" title="Brake">BRAKE</div>
     </div>
   </div>
 </div>
+<div id="touchHint">Touch left side to steer &amp; drive</div>
 
 <div class="overlay" id="endOverlay" style="display:none;">
   <div class="card">
@@ -238,6 +295,7 @@
       <div class="small">Can you beat your score with a bigger combo?</div>
     </div>
   </div>
+</div>
 </div>
 <script type="module">
 import * as THREE from 'https://esm.sh/three@0.160.0';
@@ -276,10 +334,58 @@ const replayTutorialBtn = document.getElementById('replayTutorialBtn');
 const freeRideBtn = document.getElementById('freeRideBtn');
 const playLevel1Btn = document.getElementById('playLevel1Btn');
 
+// ---------- CONFIG (tweak here) ----------
+const CONFIG = {
+  version: '2026.03-a2',
+  world: {minX:-58, maxX:58, minZ:-58, maxZ:58},
+  tutorial: {
+    rideDistance: 30,      // metres to complete "Ride"
+    brakeMinSpeed: 5.5,    // must reach this speed before brake step counts
+    pickupRadius: 3.4,
+    deliverRadius: 5.5
+  },
+  freeRide: { resetKey: 'r' },
+  level: {
+    // deliveries per level (index = level)
+    deliveries: {1:3,2:4,3:5,4:4,5:6,6:7,7:7},
+    times:      {1:150,2:130,3:115,4:120,5:110,6:100,7:95},
+    pickupRadius: 2.4,
+    deliverRadius: 3.8,
+    level1PickupRadius: 3.2,
+    level1DeliverRadius: 5.0,
+    deliveryTimeBonus: 5,
+    level1DeliveryTimeBonus: 8,
+    wrongHouseTimePenalty: 5,
+    level1WrongHouseTimePenalty: 2,
+    wrongHouseScorePenalty: 25,
+    level1WrongHouseScorePenalty: 10
+  },
+  touch: {
+    joystickRadius: 58,
+    knobRadius: 26,
+    deadZone: 0.12,
+    brakeButtonSize: 84,
+    hornButtonSize: 64,
+    autoGas: false,
+    zoneLeftRatio: 0.45
+  },
+  perf: {
+    mobileMaxDPR: 1.5,
+    desktopMaxDPR: 2,
+    mobileShadowMap: 1024,
+    desktopShadowMap: 2048,
+    lowFpsThreshold: 40,
+    lowFpsSeconds: 3
+  }
+};
+
+
+const isTouchDevice = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
 // ---------- RENDERER ----------
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+const renderer = new THREE.WebGLRenderer({canvas, antialias: !isTouchDevice});
+const initialDPRCap = isTouchDevice ? CONFIG.perf.mobileMaxDPR : CONFIG.perf.desktopMaxDPR;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialDPRCap));
+renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setClearColor(0xf2d9a6, 1);
@@ -288,7 +394,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xecd9a8, 55, 165);
+scene.fog = new THREE.Fog(0xecd9a8, isTouchDevice ? 45 : 55, isTouchDevice ? 130 : 165);
 
 // Perspective follow camera (behind Santa's okada)
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500);
@@ -301,10 +407,15 @@ const camOffset = new THREE.Vector3(0, 22, 24); // behind and above
 camera.position.copy(camOffset);
 camera.lookAt(0,0,0);
 
-window.addEventListener('resize', ()=>{
-  renderer.setSize(innerWidth, innerHeight);
+function handleResize(){
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h);
   updateCamera();
-});
+}
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', ()=>setTimeout(handleResize, 80));
+window.visualViewport?.addEventListener('resize', handleResize);
 
 // ---------- LIGHTING ----------
 const hemi = new THREE.HemisphereLight(0xfff2c4, 0x7a8a56, 1.15);
@@ -312,7 +423,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe6b0, 1.35);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(isTouchDevice ? CONFIG.perf.mobileShadowMap : CONFIG.perf.desktopShadowMap, isTouchDevice ? CONFIG.perf.mobileShadowMap : CONFIG.perf.desktopShadowMap);
 const d=75;
 sun.shadow.camera.left=-d; sun.shadow.camera.right=d; sun.shadow.camera.top=d; sun.shadow.camera.bottom=-d;
 sun.shadow.camera.near=1; sun.shadow.camera.far=180;
@@ -416,33 +527,6 @@ function stopEngine(){
   engineOsc=null; engineGain=null;
 }
 
-// ---------- CONFIG (tweak here) ----------
-const CONFIG = {
-  world: {minX:-58, maxX:58, minZ:-58, maxZ:58},
-  tutorial: {
-    rideDistance: 30,      // metres to complete "Ride"
-    brakeMinSpeed: 5.5,    // must reach this speed before brake step counts
-    pickupRadius: 3.4,
-    deliverRadius: 5.5
-  },
-  freeRide: { resetKey: 'r' },
-  level: {
-    // deliveries per level (index = level)
-    deliveries: {1:3,2:4,3:5,4:4,5:6,6:7,7:7},
-    times:      {1:150,2:130,3:115,4:120,5:110,6:100,7:95},
-    pickupRadius: 2.4,
-    deliverRadius: 3.8,
-    level1PickupRadius: 3.2,
-    level1DeliverRadius: 5.0,
-    deliveryTimeBonus: 5,
-    level1DeliveryTimeBonus: 8,
-    wrongHouseTimePenalty: 5,
-    level1WrongHouseTimePenalty: 2,
-    wrongHouseScorePenalty: 25,
-    level1WrongHouseScorePenalty: 10
-  }
-};
-
 // ---------- GAME STATE / FLOW ----------
 const WORLD = CONFIG.world;
 const GameState = {
@@ -463,6 +547,22 @@ let timeLeft=120, score=0, combo=1, comboTimer=0, deliveredCount=0, totalDeliver
 let level=1;
 let lastTime=0;
 let shake=0;
+let fpsAccum=0,fpsFrames=0,lowFpsTime=0,qualityDropped=false;
+function maybeAutoQuality(dt){
+  fpsAccum += dt; fpsFrames++;
+  if(fpsAccum >= 1){
+    const fps = fpsFrames / fpsAccum;
+    fpsAccum=0; fpsFrames=0;
+    if(fps < CONFIG.perf.lowFpsThreshold) lowFpsTime += 1; else lowFpsTime = Math.max(0, lowFpsTime-1);
+    if(!qualityDropped && lowFpsTime >= CONFIG.perf.lowFpsSeconds){
+      qualityDropped = true;
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+      scene.fog.near = 35; scene.fog.far = 105;
+      showMsg('Performance mode: smoother on this device', 1800);
+    }
+  }
+}
 let gameMode = 'menu'; // menu | tutorial | freeride | playing | gameover
 let tutorialStep = 0;  // 0 ride, 1 brake, 2 pickup, 3 deliver, 4 complete
 let tutorialRideDist = 0;
@@ -486,21 +586,98 @@ window.addEventListener('keydown', e=>{
   }
 });
 
-// touch controls
-function bindTouch(id, keyName){
-  const el = document.getElementById(id);
-  if(!el) return;
-  const down = (e)=>{ e.preventDefault(); keys[keyName]=true; el.classList.add('active'); ensureAudio(); };
-  const up = (e)=>{ e.preventDefault(); keys[keyName]=false; el.classList.remove('active'); };
-  el.addEventListener('pointerdown', down);
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointerleave', up);
-  el.addEventListener('pointercancel', up);
+// touch controls (joystick + buttons)
+const touchInput = {active:false, pointerId:null, startX:0,startY:0, dx:0, dy:0, steer:0, throttle:0};
+const joyZone = document.getElementById('joystickZone');
+const joyBase = document.getElementById('joyBase');
+const joyKnob = document.getElementById('joyKnob');
+const touchHint = document.getElementById('touchHint');
+function setKnob(dx,dy){
+  if(!joyKnob) return;
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 }
-bindTouch('btnUp','arrowup');
-bindTouch('btnDown','arrowdown');
-bindTouch('btnLeft','arrowleft');
-bindTouch('btnRight','arrowright');
+function resetJoystick(){
+  touchInput.active=false; touchInput.pointerId=null; touchInput.dx=0; touchInput.dy=0; touchInput.steer=0; touchInput.throttle=0;
+  setKnob(0,0);
+  keys['arrowleft']=false; keys['arrowright']=false; keys['arrowup']=false; keys['arrowdown']=false;
+}
+function updateJoystickFromDelta(dx,dy){
+  const maxR = CONFIG.touch.joystickRadius;
+  const dist = Math.hypot(dx,dy);
+  const clamped = dist > maxR ? maxR/dist : 1;
+  const cx = dx*clamped, cy = dy*clamped;
+  setKnob(cx,cy);
+  const nx = cx/maxR;
+  const ny = cy/maxR; // down is positive
+  const dz = CONFIG.touch.deadZone;
+  const sx = Math.abs(nx) < dz ? 0 : nx;
+  const sy = Math.abs(ny) < dz ? 0 : ny;
+  touchInput.steer = sx;
+  touchInput.throttle = -sy; // up = positive throttle
+  // map to keys for existing movement logic
+  keys['arrowleft'] = sx < -dz;
+  keys['arrowright'] = sx > dz;
+  keys['arrowup'] = touchInput.throttle > dz;
+  keys['arrowdown'] = touchInput.throttle < -dz;
+}
+function showTouchUI(){
+  const show = isTouchDevice;
+  const tc = document.getElementById('touchControls');
+  if(tc) tc.style.display = show ? 'flex' : 'none';
+  if(touchHint) { touchHint.style.display = show ? 'block' : 'none'; setTimeout(()=>{ if(touchHint) touchHint.style.display='none'; }, 3500); }
+}
+showTouchUI();
+
+function onJoyPointerDown(e){
+  if(!isTouchDevice) return;
+  if(e.target.closest('#btnBrake') || e.target.closest('#btnHorn')) return;
+  // only left side zone
+  const leftZone = window.innerWidth * CONFIG.touch.zoneLeftRatio;
+  if(e.clientX > leftZone) return;
+  if(touchInput.active) return;
+  e.preventDefault();
+  ensureAudio();
+  touchInput.active=true; touchInput.pointerId=e.pointerId;
+  touchInput.startX=e.clientX; touchInput.startY=e.clientY;
+  // move joystick base to touch point (floating)
+  if(joyZone){
+    const r = 75;
+    joyZone.style.position='fixed';
+    joyZone.style.left = Math.max(10, Math.min(leftZone-140, e.clientX-r))+'px';
+    joyZone.style.bottom = Math.max(10, (window.innerHeight - e.clientY - r))+'px';
+  }
+  updateJoystickFromDelta(0,0);
+  joyZone?.setPointerCapture?.(e.pointerId);
+}
+function onJoyPointerMove(e){
+  if(!touchInput.active || e.pointerId !== touchInput.pointerId) return;
+  e.preventDefault();
+  updateJoystickFromDelta(e.clientX - touchInput.startX, e.clientY - touchInput.startY);
+}
+function onJoyPointerUp(e){
+  if(!touchInput.active || e.pointerId !== touchInput.pointerId) return;
+  e.preventDefault();
+  resetJoystick();
+  // return joystick to default corner
+  if(joyZone){ joyZone.style.position='relative'; joyZone.style.left=''; joyZone.style.bottom=''; }
+}
+const appRoot = document.getElementById('appRoot') || document.body;
+appRoot.addEventListener('pointerdown', onJoyPointerDown, {passive:false});
+window.addEventListener('pointermove', onJoyPointerMove, {passive:false});
+window.addEventListener('pointerup', onJoyPointerUp, {passive:false});
+window.addEventListener('pointercancel', onJoyPointerUp, {passive:false});
+
+function bindHoldButton(id, onDown, onUp){
+  const el = document.getElementById(id); if(!el) return;
+  const down=(e)=>{ e.preventDefault(); e.stopPropagation(); ensureAudio(); el.classList.add('active'); onDown(); };
+  const up=(e)=>{ e.preventDefault(); e.stopPropagation(); el.classList.remove('active'); onUp(); };
+  el.addEventListener('pointerdown', down, {passive:false});
+  el.addEventListener('pointerup', up, {passive:false});
+  el.addEventListener('pointerleave', up, {passive:false});
+  el.addEventListener('pointercancel', up, {passive:false});
+}
+bindHoldButton('btnBrake', ()=>{ keys['arrowdown']=true; keys['s']=true; keys[' ']=true; }, ()=>{ keys['arrowdown']=false; keys['s']=false; keys[' ']=false; });
+bindHoldButton('btnHorn', ()=>{ sfxBump(); showMsg('Pii pii!', 500); }, ()=>{});
 
 function showMsg(text, ms=1600){
   msgEl.textContent=text; msgEl.classList.add('show');
@@ -541,7 +718,7 @@ function makeSpriteLabel(text, opts={}, scale=0.04){
 
 // ---------- WORLD BUILDING ----------
 function makeGroundTexture(){
-  const c=document.createElement('canvas'); c.width=512; c.height=512;
+  const c=document.createElement('canvas'); c.width=isTouchDevice?256:512; c.height=isTouchDevice?256:512;
   const ctx=c.getContext('2d');
   ctx.fillStyle='#9a8a72'; ctx.fillRect(0,0,512,512);
   for(let i=0;i<4500;i++){
@@ -1247,19 +1424,37 @@ function setupSlicks(){
 
 // potholes
 const potholes=[];
-function makePothole(x,z,r=1.2){
-  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.8,0.2,16), new THREE.MeshStandardMaterial({color:0x5a3f2a,roughness:1}));
-  m.position.set(x,-0.04,z); m.receiveShadow=true; scene.add(m);
-  const inner=new THREE.Mesh(new THREE.CylinderGeometry(r*0.7,r*0.6,0.22,16), new THREE.MeshStandardMaterial({color:0x3f2b1d,roughness:1}));
-  inner.position.set(x,-0.03,z); scene.add(inner);
-  potholes.push({pos:new THREE.Vector3(x,0,z), r, meshes:[m,inner]});
+function makePothole(x,z,r=1.4){
+  const group=[];
+  const ringR = r*1.15;
+  // warning ring (light gravel/sand rim) for visibility on asphalt
+  const rim=new THREE.Mesh(new THREE.RingGeometry(r*0.82, ringR, 24), new THREE.MeshStandardMaterial({color:0xc9b28a,roughness:1}));
+  rim.rotation.x=-Math.PI/2; rim.position.set(x,0.035,z); rim.receiveShadow=true; scene.add(rim); group.push(rim);
+  // broken edge
+  const lip=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.92,0.12,18,1,true), new THREE.MeshStandardMaterial({color:0x8a7a66,roughness:1,side:THREE.DoubleSide}));
+  lip.position.set(x,0.02,z); scene.add(lip); group.push(lip);
+  // dark pit
+  const pit=new THREE.Mesh(new THREE.CylinderGeometry(r*0.88,r*0.72,0.28,18), new THREE.MeshStandardMaterial({color:0x2a2522,roughness:1}));
+  pit.position.set(x,-0.08,z); pit.receiveShadow=true; scene.add(pit); group.push(pit);
+  const inner=new THREE.Mesh(new THREE.CylinderGeometry(r*0.55,r*0.45,0.32,16), new THREE.MeshStandardMaterial({color:0x1a1715,roughness:1}));
+  inner.position.set(x,-0.12,z); scene.add(inner); group.push(inner);
+  // warning cone/stick
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.9,8), new THREE.MeshStandardMaterial({color:0xff8a1c,roughness:.8}));
+  cone.position.set(x + r*0.9,0.45,z - r*0.2); cone.castShadow=true; scene.add(cone); group.push(cone);
+  const coneBase=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.08,0.55), new THREE.MeshStandardMaterial({color:0x2b2b2b,roughness:.9}));
+  coneBase.position.set(x + r*0.9,0.04,z - r*0.2); scene.add(coneBase); group.push(coneBase);
+  potholes.push({pos:new THREE.Vector3(x,0,z), r:ringR, meshes:group});
 }
 function setupPotholes(){
   potholes.forEach(p=>p.meshes.forEach(m=>{ scene.remove(m); disposeObject(m); })); potholes.length=0;
   if(level < 2) return; // introduce potholes from level 2
-  const defs = [[-8,-8,1.1],[12, -2,1.3],[-18, 26,1.0],[28, -30,1.2],[-32, -6,1.0],[6, 12,1.1],[34, 6,1.0],[-44,10,1.2],[44,-18,1.1]];
+  const defs = [[-10,-18,1.4],[18, -6,1.6],[-22, 30,1.3],[30, -32,1.5],[-36, 8,1.3],[10, 18,1.4],[38, 10,1.3],[-46,14,1.5],[46,-20,1.4]];
   const count = Math.min(defs.length, 2 + (level-1));
-  defs.slice(0,count).forEach(a=>makePothole(...a));
+  defs.slice(0,count).forEach(a=>{
+    // keep away from player start area
+    if(Math.hypot(a[0]-0, a[1]-8) < 18) return;
+    makePothole(...a);
+  });
 }
 
 // harmattan haze clouds
@@ -2175,6 +2370,7 @@ function loop(now){
   if(!running) return;
   const dt = Math.min(0.05, (now - lastTime)/1000);
   lastTime = now;
+  maybeAutoQuality(dt);
 
   if(simRunning){
     // timers (no countdown in tutorial/free ride)
