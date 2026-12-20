@@ -1947,14 +1947,17 @@ function getNavTarget(){
 
 function updateDirArrow(){
   const t = getNavTarget();
-  if(!t || !dirArrow){ if(dirArrow) dirArrow.style.display='none'; return; }
+  if(!t || !dirArrow || !dirArrowIcon || !dirArrowDist){ if(dirArrow) dirArrow.style.display='none'; return; }
   dirArrow.style.display='block';
   const dx = t.pos.x - player.pos.x;
   const dz = t.pos.z - player.pos.z;
   const dist = Math.hypot(dx,dz);
-  const worldAng = Math.atan2(dx, dz); // 0 = +z
-  const rel = worldAng - player.dir;
-  dirArrowIcon.style.transform = `rotate(${rel}rad)`;
+  // project target into player-local screen space (camera follows behind player)
+  // forward = (sin(dir), cos(dir)), right = (-cos(dir), sin(dir)) in world x,z
+  const fwd = dx * Math.sin(player.dir) + dz * Math.cos(player.dir);
+  const right = dx * (-Math.cos(player.dir)) + dz * Math.sin(player.dir);
+  const ang = Math.atan2(right, fwd); // 0 = straight ahead, + = right
+  dirArrowIcon.style.transform = `rotate(${ang}rad)`;
   dirArrowDist.textContent = `${Math.max(0, Math.round(dist))} m to ${t.label}`;
   dirArrow.style.opacity = dist < 4 ? '0.45' : '1';
 }
