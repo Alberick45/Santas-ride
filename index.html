@@ -193,6 +193,7 @@
     <div class="hudbox"><div class="hudlabel">Combo</div><div class="hudvalue good" id="hudCombo">x1</div></div>
     <div class="hudbox"><div class="hudlabel">Deliveries</div><div class="hudvalue" id="hudDelivered">0/6</div></div>
     <div class="hudbox"><div class="hudlabel">On Okada</div><div class="hudvalue" id="hudCarrying">Nothing</div></div>
+    <button class="hudbox" id="hudPauseBtn" style="pointer-events:auto;cursor:pointer;min-width:52px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.2);font:900 16px 'Baloo 2',sans-serif;">?</button>
   </div>
 </div>
 
@@ -292,8 +293,22 @@
     <div id="endStats"></div>
     <div class="btnrow">
       <button id="restartBtn">Play Again</button>
+      <button id="endMenuBtn" style="background:linear-gradient(#6b8aa8,#4e6b86);color:#fff;box-shadow:0 6px 0 #35506a;">Main Menu</button>
       <div class="small">Can you beat your score with a bigger combo?</div>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="pauseOverlay" style="display:none; pointer-events:auto;">
+  <div class="card" style="max-width:560px;">
+    <h1 class="title" style="font-size:clamp(34px,7vw,56px);">Paused</h1>
+    <div class="subtitle">Take a small break. Accra still dey wait.</div>
+    <div class="btnrow">
+      <button id="resumeBtn">Resume</button>
+      <button id="restartLevelBtn" style="background:linear-gradient(#ffe89a,#f3c86a);color:#5a2d00;">Restart Level</button>
+      <button id="pauseMenuBtn" style="background:linear-gradient(#6b8aa8,#4e6b86);color:#fff;box-shadow:0 6px 0 #35506a;">Main Menu</button>
+    </div>
+    <div class="small" id="pauseSoundLabel">Sound: On (press M)</div>
   </div>
 </div>
 </div>
@@ -1826,6 +1841,7 @@ function hideOverlays(){
   startOverlay.style.display='none';
   endOverlay.style.display='none';
   tutorialOverlay.style.display='none';
+  const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
 }
 
 function stopRun(){
@@ -1862,10 +1878,11 @@ function showLevelIntro(text, onDone){
   setAppState(GameState.LEVEL_INTRO);
   showMsg(text, 1000);
   schedule(()=>{
+    if(appState===GameState.PAUSED) return;
     showMsg('3...', 800);
-    schedule(()=>{ showMsg('2...', 800);
-      schedule(()=>{ showMsg('1...', 800);
-        schedule(()=>{ showMsg('GO!', 700); simRunning=true; setAppState(GameState.PLAYING); if(onDone) onDone(); }, 850);
+    schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('2...', 800);
+      schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('1...', 800);
+        schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('GO!', 700); simRunning=true; setAppState(GameState.PLAYING); if(onDone) onDone(); }, 850);
       }, 850);
     }, 850);
   }, 900);
@@ -1928,7 +1945,25 @@ function startFreeRide(){
 }
 
 startBtn.addEventListener('click', startTutorial); // first button now starts tutorial
-restartBtn.addEventListener('click', ()=>{ if(gameMode==='freeride') startFreeRide(); else if(gameMode==='tutorial') startTutorial(); else startGame(); });
+restartBtn.addEventListener('click', ()=>{
+  endOverlay.style.display='none'; const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
+  if(gameMode==='freeride') startFreeRide(); else if(gameMode==='tutorial') startTutorial(); else setupLevel();
+});
+const endMenuBtn=document.getElementById('endMenuBtn');
+const resumeBtn=document.getElementById('resumeBtn');
+const restartLevelBtn=document.getElementById('restartLevelBtn');
+const pauseMenuBtn=document.getElementById('pauseMenuBtn');
+const hudPauseBtn=document.getElementById('hudPauseBtn');
+if(hudPauseBtn) hudPauseBtn.addEventListener('click', ()=>{ ensureAudio(); togglePause(); });
+if(endMenuBtn) endMenuBtn.addEventListener('click', ()=>{ running=false; simRunning=false; stopRun(); endOverlay.style.display='none'; hud.style.display='none'; quest.style.display='none'; minimapWrap.style.display='none'; touchControls.style.display='none'; setAppState(GameState.MENU); gameMode='menu'; menu.style.display='flex'; });
+if(resumeBtn) resumeBtn.addEventListener('click', ()=>togglePause(false));
+if(restartLevelBtn) restartLevelBtn.addEventListener('click', ()=>{
+  const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
+  const mode = pausedFromState===GameState.TUTORIAL ? 'tutorial' : pausedFromState===GameState.FREERIDE ? 'freeride' : 'game';
+  running=false; simRunning=false; stopRun();
+  if(mode==='tutorial') startTutorial(); else if(mode==='freeride') startFreeRide(); else setupLevel();
+});
+if(pauseMenuBtn) pauseMenuBtn.addEventListener('click', ()=>{ const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none'; running=false; simRunning=false; stopRun(); endOverlay.style.display='none'; hud.style.display='none'; quest.style.display='none'; minimapWrap.style.display='none'; touchControls.style.display='none'; setAppState(GameState.MENU); gameMode='menu'; menu.style.display='flex'; });
 startBtn.addEventListener('pointerdown', ensureAudio);
 restartBtn.addEventListener('pointerdown', ensureAudio);
 replayTutorialBtn.addEventListener('click', startTutorial);
@@ -1936,17 +1971,40 @@ freeRideBtn.addEventListener('click', startFreeRide);
 playLevel1Btn.addEventListener('click', startGame);
 
 // Pause (Phase A basic; full menu comes Phase B)
-function togglePause(){
-  if(!running) return;
-  if(appState===GameState.PLAYING){
+let soundOn = true;
+function updatePauseUI(){
+  const b = document.getElementById('pauseSoundLabel');
+  if(b) b.textContent = `Sound: ${soundOn ? 'On' : 'Off'} (press M)`;
+}
+function setSound(on){
+  soundOn = !!on;
+  try{
+    ensureAudio();
+    if(audioCtx){
+      const t = audioCtx.currentTime || 0;
+      master.gain.cancelScheduledValues(t);
+      master.gain.setValueAtTime(soundOn ? 0.55 : 0.0001, t);
+    }
+  }catch(e){}
+  updatePauseUI();
+}
+let pausedFromState = null;
+function togglePause(force){
+  const pausables = [GameState.PLAYING, GameState.TUTORIAL, GameState.FREERIDE];
+  const wantPause = typeof force==='boolean' ? force : appState!==GameState.PAUSED;
+  if(wantPause && (pausables.includes(appState) || running)){
+    pausedFromState = pausables.includes(appState) ? appState : GameState.PLAYING;
     simRunning=false; setAppState(GameState.PAUSED); clearKeys();
-    showMsg('Paused ? press Esc to resume', 120000);
-  } else if(appState===GameState.PAUSED){
-    setAppState(GameState.PLAYING); simRunning=true; msgEl.classList.remove('show');
+    updatePauseUI();
+    const p=document.getElementById('pauseOverlay'); if(p) p.style.display='flex';
+  } else if(!wantPause && appState===GameState.PAUSED){
+    const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
+    setAppState(pausedFromState || GameState.PLAYING); simRunning=true; msgEl.classList.remove('show');
   }
 }
 window.addEventListener('keydown', (e)=>{
-  if(e.key === 'Escape') togglePause();
+  if(e.key === 'Escape') { e.preventDefault(); togglePause(); }
+  if((e.key==='m' || e.key==='M') && (appState===GameState.PAUSED || appState===GameState.PLAYING || appState===GameState.TUTORIAL || appState===GameState.FREERIDE)) { setSound(!soundOn); }
 });
 
 function endGame(win){
