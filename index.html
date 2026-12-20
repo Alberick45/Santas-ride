@@ -830,13 +830,13 @@ function addRoad(x,z,w,d,rot=0){
     }
   }
 }
-addRoad(0,0,18,120,0);
-addRoad(0,0,120,18,0);
-addRoad(-30,20,60,14,0);
-addRoad(30,-25,60,14,0);
-addRoad(0,35,14,50,0);
-addRoad(-35,-30,14,60,0);
-addRoad(35,25,14,70,0);
+// Small neighbourhood: 2 main roads crossing + loop
+addRoad(0,0,18,140,0);   // main north-south
+addRoad(0,0,140,18,0);   // main east-west
+addRoad(-38,0,14,84,0);  // west loop leg
+addRoad(38,0,14,84,0);   // east loop leg
+addRoad(0,42,90,14,0);   // north loop
+addRoad(0,-42,90,14,0);  // south loop
 
 const colliders = []; // {x,z,hw,hd} axis aligned
 function addCollider(x,z,hw,hd){ colliders.push({x,z,hw,hd}); }
@@ -930,19 +930,69 @@ function makeHouse(x,z,opts){
 }
 
 function makeKiosk(x,z,opts={}){
-  const {name='Kiosk', color='#d97a2b', roof='#2e7d4f', sign='KIOSK'} = opts;
+  const {name='Kiosk', color='#d97a2b', roof='#2e7d4f', sign='KIOSK', rot=0} = opts;
   const g=new THREE.Group();
-  const b=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.2,2.6), new THREE.MeshStandardMaterial({color,roughness:.9}));
+  const b=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.2,2.6), new THREE.MeshLambertMaterial({color}));
   b.position.y=1.1; b.castShadow=true; b.receiveShadow=true; g.add(b);
-  const r=new THREE.Mesh(new THREE.BoxGeometry(3.8,0.3,3.2), new THREE.MeshStandardMaterial({color:roof,roughness:.9}));
+  const r=new THREE.Mesh(new THREE.BoxGeometry(3.8,0.3,3.2), new THREE.MeshLambertMaterial({color:roof}));
   r.position.y=2.35; r.castShadow=true; g.add(r);
-  const aw=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.12,1.2), new THREE.MeshStandardMaterial({color:'#f2d24b',roughness:.8}));
+  const aw=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.12,1.2), new THREE.MeshLambertMaterial({color:'#f2d24b'}));
   aw.position.set(0,2.0,1.5); aw.rotation.x=-0.3; g.add(aw);
-  const signTex=makeLabel(sign,{bg:'#fff3bf',fg:'#5a2d12',border:'#7a4a1e',font:'bold 30px "Baloo 2"',w:220}).tex;
-  const s=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.8), new THREE.MeshBasicMaterial({map:signTex, transparent:true}));
-  s.position.set(0,1.5,1.36); g.add(s);
-  g.position.set(x,0,z); scene.add(g);
+  const signTex=makeLabel(sign,{bg:'#fff3bf',fg:'#5a2d12',border:'#7a4a1e',font:'bold 28px "Baloo 2"',w:240}).tex;
+  const board=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.9,0.1), new THREE.MeshLambertMaterial({color:0x5a3a1e}));
+  board.position.set(0,1.55,1.36); g.add(board);
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(2.6,0.75), new THREE.MeshBasicMaterial({map:signTex, transparent:true}));
+  s.position.set(0,1.55,1.42); g.add(s);
+  g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
   addCollider(x,z,1.8,1.5);
+  return g;
+}
+
+function makeBuilding(x,z,opts={}){
+  const {name='Building', sign=name, color='#d8c9a8', roof='#7f7668', accent='#b04a2f', w=8,d=7,h=4.2,rot=0, floors=1, signBg='#fff8e8', signFg='#2b1d12', shop=false} = opts;
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color}));
+  body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; g.add(body);
+  // roof/parapet
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(w+0.3,0.3,d+0.3), new THREE.MeshLambertMaterial({color:roof}));
+  slab.position.y=h+0.15; slab.castShadow=true; g.add(slab);
+  const para=new THREE.MeshLambertMaterial({color:accent});
+  const ph=0.35,pt=0.18;
+  [[0,d/2+0.12,w+0.3,pt],[0,-(d/2+0.12),w+0.3,pt],[w/2+0.12,0,pt,d+0.3],[-(w/2+0.12),0,pt,d+0.3]].forEach(([px,pz,pw,pd])=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(pw,ph,pd), para); p.position.set(px,h+0.4,pz); g.add(p);
+  });
+  // door
+  const doorW = shop?2.2:1.3;
+  const dr=new THREE.Mesh(new THREE.BoxGeometry(doorW,2.1,0.14), new THREE.MeshLambertMaterial({color:shop?0x9fd3ea:0x6a4328}));
+  dr.position.set(0,1.05,d/2+0.05); g.add(dr);
+  // windows
+  const rows = Math.max(1,floors);
+  for(let r=0;r<rows;r++){
+    const wy = 1.8 + r*((h-2.5)/Math.max(1,rows));
+    for(let i=0;i<Math.max(2,Math.floor(w/2.4));i++){
+      const count=Math.max(2,Math.floor(w/2.4));
+      const x0 = -w/2 + 1.2 + i*((w-2.4)/Math.max(1,count-1));
+      if(Math.abs(x0) < doorW*0.7 && r===0) continue;
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.9,0.1), new THREE.MeshLambertMaterial({color:0xf2efe8}));
+      frame.position.set(x0,wy,d/2+0.04); g.add(frame);
+      const glass=new THREE.Mesh(new THREE.BoxGeometry(0.82,0.72,0.12), new THREE.MeshLambertMaterial({color:0xbfe3f5, emissive:0xfff2b0, emissiveIntensity:0.12}));
+      glass.position.set(x0,wy,d/2+0.05); g.add(glass);
+    }
+  }
+  // sign
+  const signTex=makeLabel(sign,{bg:signBg,fg:signFg,border:accent,font:'bold 28px "Baloo 2"',w:Math.max(260, w*55)}).tex;
+  const sbW=Math.min(w-0.4, 6.5), sbH=0.9;
+  const board=new THREE.Mesh(new THREE.BoxGeometry(sbW,sbH,0.12), new THREE.MeshLambertMaterial({color:0x5a3a1e}));
+  board.position.set(0, Math.min(h-0.6, h*0.72), d/2+0.1); g.add(board);
+  const sp=new THREE.Mesh(new THREE.PlaneGeometry(sbW-0.2,sbH-0.18), new THREE.MeshBasicMaterial({map:signTex, transparent:true}));
+  sp.position.set(0, board.position.y, d/2+0.18); g.add(sp);
+  // awning for shops
+  if(shop){
+    const aw=new THREE.Mesh(new THREE.BoxGeometry(w*0.8,0.12,1.2), new THREE.MeshLambertMaterial({color:accent}));
+    aw.position.set(0,2.4,d/2+0.7); aw.rotation.x=-0.25; g.add(aw);
+  }
+  g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
+  addCollider(x,z,w/2+0.4,d/2+0.4);
   return g;
 }
 
@@ -1123,18 +1173,35 @@ const houseDefs = [
 ];
 const houses = houseDefs.map(d=>makeHouse(d.x,d.z,d));
 
-// landmarks
-makeChurch(-18, 10);
-makeTrotroStop(26, 10);
-makeKiosk(-26, -10, {color:'#d97a2b', roof:'#2e7d4f', sign:'COLD STORE'});
-makeKiosk(18, -40, {color:'#3a8ac7', roof:'#d9412b', sign:'MTN TOP-UP'});
-makeKiosk(-10, 42, {color:'#8a4a2f', roof:'#f2c84b', sign:'CHOP BAR'});
-makeMarketCanopy(-28, 30);
-makeMarketCanopy(36, -6);
-makeRadio(6, -10);
+// landmarks / town buildings (readable signs facing roads)
+makeChurch(-52, 20);
+makeTrotroStop(52, -14);
+makeKiosk(18, -18, {color:'#2f8a4c', roof:'#f2c84b', sign:'MTN MOMO'});
+makeKiosk(-18, 20, {color:'#8a4a2f', roof:'#f2c84b', sign:'CHOP BAR'});
+makeKiosk(20, 20, {color:'#c4452f', roof:'#f2d24b', sign:'COLD STORE'});
+makeMarketCanopy(-52, -20);
+makeMarketCanopy(54, 18);
+makeRadio(10, -20);
 
-// trees / palms
-const greenery = [[-55,-10],[ -50, 50],[ -54, 20],[ 52,-52],[ 55, -10],[ 54, 48],[ -10, -58],[ 12, -58],[ -58, -48],[ 58, 10],[ 0, 58],[-20,-28],[20,28],[-50,-26],[48,20],[-36,6],[36,46]];
+makeBuilding(-52, -52, {name:'Hospital', sign:'ST. GRACE HOSPITAL', color:'#f2efe8', accent:'#d9412b', w:14,d:9,h:8.5,floors:2, signBg:'#fff5f5', signFg:'#c43222'});
+// red cross on hospital
+(()=>{ const crossV=new THREE.Mesh(new THREE.BoxGeometry(0.9,3.2,0.2), new THREE.MeshLambertMaterial({color:0xd9412b})); crossV.position.set(-52,6.2,-47.4); scene.add(crossV);
+const crossH=new THREE.Mesh(new THREE.BoxGeometry(3.0,0.9,0.2), new THREE.MeshLambertMaterial({color:0xd9412b})); crossH.position.set(-52,6.2,-47.4); scene.add(crossH);
+const em=makeLabel('EMERGENCY 24 HRS',{bg:'#d9412b',fg:'#ffffff',border:'#8f1f14',font:'bold 24px "Baloo 2"',w:320}).tex;
+const s=new THREE.Mesh(new THREE.PlaneGeometry(4.8,0.8), new THREE.MeshBasicMaterial({map:em,transparent:true})); s.position.set(-52,2.2,-47.4); scene.add(s); })();
+
+makeBuilding(52,-52,{name:'School', sign:'ACCRA COMMUNITY SCHOOL', color:'#f0dca8', accent:'#2f6fb3', w:13,d:8,h:5.2,floors:1, signBg:'#eef6ff', signFg:'#1f4f7a'});
+makeBuilding(52,52,{name:'Pharmacy', sign:'LIFECARE PHARMACY', color:'#eef8ee', accent:'#1f8a4c', w:9,d:7,h:4.6,floors:1, signBg:'#effaf2', signFg:'#1f7a45', shop:true});
+makeBuilding(-20,-52,{name:'Filling Station', sign:'GOIL FILLING STATION', color:'#f7f3ea', accent:'#d9412b', w:10,d:8,h:4.2,floors:1, signBg:'#fff3f1', signFg:'#c43222', shop:true});
+makeBuilding(20,52,{name:'Mini Mart', sign:'ABENA MINI MART', color:'#f6e6c8', accent:'#1e6fbf', w:8,d:7,h:4.0,floors:1, signBg:'#f3f8ff', signFg:'#1e6fbf', shop:true});
+makeBuilding(-52,52,{name:'Barber', sign:'KING CUTS BARBER', color:'#dbe9f7', accent:'#2b2b2b', w:7,d:6,h:3.8,floors:1, signBg:'#ffffff', signFg:'#222', shop:true});
+makeBuilding(58,0,{name:'Hotel', sign:'HARMATTAN HOTEL', color:'#efe2c6', accent:'#8a5a2a', w:10,d:8,h:7.5,floors:2, signBg:'#fff8ea', signFg:'#6a3f1d'});
+makeBuilding(-58,0,{name:'Library', sign:'COMMUNITY LIBRARY', color:'#e8dcc5', accent:'#6a4a2a', w:9,d:7,h:4.8,floors:1, signBg:'#fffaf0', signFg:'#5a3b1e'});
+makeBuilding(20,-54,{name:'Salon', sign:'SISTA AFIA SALON', color:'#f5d7e6', accent:'#b04a7a', w:7,d:6,h:3.8,floors:1, signBg:'#fff4fa', signFg:'#a03a68', shop:true});
+makeBuilding(-20,54,{name:'Spare Parts', sign:'OKADA SPARE PARTS', color:'#d9d9d9', accent:'#444', w:8,d:7,h:4.0,floors:1, signBg:'#f6f6f6', signFg:'#222', shop:true});
+
+// trees / palms (kept off roads)
+const greenery = [[-66,-10],[ -62, 58],[ -66, 24],[ 64,-62],[ 66, -10],[ 66, 58],[ -10, -66],[ 12, -66],[ -66, -58],[ 66, 10],[ 0, 66],[-24,-58],[24,58],[-60,-30],[60,30],[-60,6],[60,46]];
 greenery.forEach((p,i)=> (i%2?makePalm(p[0],p[1]):makeTree(p[0],p[1], 1+ (i%3)*0.15)));
 
 // fences / small props
