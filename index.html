@@ -534,7 +534,7 @@ const CONFIG = {
     wrongHouseScorePenalty: 25,
     level1WrongHouseScorePenalty: 10
   },
-  coins: { count: 18, radius: 2.0, value: 5, score: 25, respawn: false },
+  coins: { count: 18, radius: 2.0, value: 1, score: 10, respawn: false },
   rewards: { deliveryCoins: 10, levelClearCoins: 30, starCoins: 10, xpPerDelivery: 20, xpPerCoin: 5, xpPerLevel: 50 },
   touch: {
     joystickRadius: 58,
@@ -1912,27 +1912,33 @@ function makePothole(x,z,r=1.4){
   const group=[];
   const ringR = r*1.15;
   // warning ring (light gravel/sand rim) for visibility on asphalt
-  const rim=new THREE.Mesh(new THREE.RingGeometry(r*0.82, ringR, 24), new THREE.MeshStandardMaterial({color:0xc9b28a,roughness:1}));
-  rim.rotation.x=-Math.PI/2; rim.position.set(x,0.035,z); rim.receiveShadow=true; scene.add(rim); group.push(rim);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(r*0.82, ringR, 24), new THREE.MeshStandardMaterial({color:0xc9b28a,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  rim.rotation.x=-Math.PI/2; rim.position.set(x,0.048,z); rim.receiveShadow=true; scene.add(rim); group.push(rim);
   // broken edge
   const lip=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.92,0.12,18,1,true), new THREE.MeshStandardMaterial({color:0x8a7a66,roughness:1,side:THREE.DoubleSide}));
-  lip.position.set(x,0.02,z); scene.add(lip); group.push(lip);
+  lip.position.set(x,0.03,z); scene.add(lip); group.push(lip);
   // dark pit
   const pit=new THREE.Mesh(new THREE.CylinderGeometry(r*0.88,r*0.72,0.28,18), new THREE.MeshStandardMaterial({color:0x2a2522,roughness:1}));
-  pit.position.set(x,-0.08,z); pit.receiveShadow=true; scene.add(pit); group.push(pit);
+  pit.position.set(x,-0.06,z); pit.receiveShadow=true; scene.add(pit); group.push(pit);
   const inner=new THREE.Mesh(new THREE.CylinderGeometry(r*0.55,r*0.45,0.32,16), new THREE.MeshStandardMaterial({color:0x1a1715,roughness:1}));
-  inner.position.set(x,-0.12,z); scene.add(inner); group.push(inner);
+  inner.position.set(x,-0.1,z); scene.add(inner); group.push(inner);
   // warning cone/stick
   const cone=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.9,8), new THREE.MeshStandardMaterial({color:0xff8a1c,roughness:.8}));
   cone.position.set(x + r*0.9,0.45,z - r*0.2); cone.castShadow=true; scene.add(cone); group.push(cone);
-  const coneBase=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.08,0.55), new THREE.MeshStandardMaterial({color:0x2b2b2b,roughness:.9}));
-  coneBase.position.set(x + r*0.9,0.04,z - r*0.2); scene.add(coneBase); group.push(coneBase);
-  potholes.push({pos:new THREE.Vector3(x,0,z), r:ringR, meshes:group});
+  const coneBase=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.08,0.7), new THREE.MeshStandardMaterial({color:0x222,roughness:1}));
+  coneBase.position.set(x + r*0.9,0.05,z - r*0.2); coneBase.receiveShadow=true; scene.add(coneBase); group.push(coneBase);
+  return {x,z,r:r*0.85, meshes:group};
 }
+
 function setupPotholes(){
   potholes.forEach(p=>p.meshes.forEach(m=>{ scene.remove(m); disposeObject(m); })); potholes.length=0;
   if(level < 2) return; // introduce potholes from level 2
-  const defs = [[-10,-18,1.4],[18, -6,1.6],[-22, 30,1.3],[30, -32,1.5],[-36, 8,1.3],[10, 18,1.4],[38, 10,1.3],[-46,14,1.5],[46,-20,1.4]];
+  // Place on road/asphalt areas (not on sidewalks/buildings). Road lanes are around y=0 (main E-W), x=0 (main N-S), and the loop.
+  const defs = [
+    [-28, -3, 1.35], [28, 3, 1.45], [-12, 3, 1.25], [14, -3, 1.35],
+    [-3, -28, 1.35], [3, 26, 1.25], [3, -52, 1.2], [-3, 52, 1.2],
+    [-45, 42, 1.3], [45, -42, 1.3], [-42, -48, 1.2], [48, 42, 1.2]
+  ];
   const count = Math.min(defs.length, 2 + (level-1));
   defs.slice(0,count).forEach(a=>{
     // keep away from player start area
