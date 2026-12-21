@@ -342,14 +342,36 @@
 <div id="touchHint">Touch left side to steer &amp; drive</div>
 
 <div class="overlay" id="endOverlay" style="display:none;">
-  <div class="card">
+  <div class="card" style="max-width:760px;">
     <h1 class="title" id="endTitle">Christmas Saved!</h1>
     <div class="subtitle" id="endSubtitle">Accra is celebrating!</div>
     <div id="endStats"></div>
     <div class="btnrow">
-      <button id="restartBtn">Play Again</button>
+      <button id="nextLevelBtn">Next Level</button>
+      <button id="restartBtn">Retry</button>
       <button id="endMenuBtn" style="background:linear-gradient(#6b8aa8,#4e6b86);color:#fff;box-shadow:0 6px 0 #35506a;">Main Menu</button>
-      <div class="small">Can you beat your score with a bigger combo?</div>
+    </div>
+    <div class="small" id="endTip">Tip: brake early, turn clean, deliver sharp.</div>
+  </div>
+</div>
+
+<div class="overlay" id="storyOverlay" style="display:none;pointer-events:auto;">
+  <div class="card" style="max-width:760px;">
+    <p style="margin:0 0 6px;font-weight:800;color:#a06200;letter-spacing:1px;text-transform:uppercase;font-size:13px;" id="storyChapter">Story</p>
+    <h1 class="title" style="font-size:clamp(28px,6vw,48px);" id="storyTitle">Bronya in Accra</h1>
+    <div class="panel" style="margin-top:10px;">
+      <div style="display:flex;gap:12px;align-items:flex-start;">
+        <div id="storyPortrait" style="font-size:42px;line-height:1;">????</div>
+        <div>
+          <div id="storySpeaker" style="font-weight:900;color:#7a2d1d;margin-bottom:4px;">Santa</div>
+          <div id="storyText" style="font-size:18px;line-height:1.55;color:#4a3522;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button id="storyNextBtn">Next</button>
+      <button id="storySkipBtn" style="background:linear-gradient(#ffe89a,#f3c86a);color:#5a2d00;box-shadow:0 6px 0 #c9962e;">Skip</button>
+      <button id="storySkipAllBtn" style="background:linear-gradient(#6b8aa8,#4e6b86);color:#fff;box-shadow:0 6px 0 #35506a;">Skip All</button>
     </div>
   </div>
 </div>
@@ -1849,15 +1871,17 @@ function resetPlayerPose(){
 
 function clearLevelEntities(){
   houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; });
-  spawnGifts();
-  setupDogs();
-  setupSlicks();
-  setupPotholes();
-  setupHazes();
-  setupPowerups();
+  gifts.forEach(g=>{ if(g._beam){ scene.remove(g._beam); disposeObject(g._beam);} scene.remove(g.group); disposeObject(g.group); }); gifts.length=0;
+  dogs.forEach(d=>{ scene.remove(d.group); disposeObject(d.group); }); dogs.length=0;
+  slicks.forEach(o=>{ scene.remove(o.group); disposeObject(o.group); }); slicks.length=0;
+  potholes.forEach(p=>p.meshes.forEach(m=>{ scene.remove(m); disposeObject(m); })); potholes.length=0;
+  hazes.forEach(h=>{ scene.remove(h.group); disposeObject(h.group); }); hazes.length=0;
+  powerups.forEach(p=>{ scene.remove(p.group); disposeObject(p.group); }); powerups.length=0;
+  clearStreetCoins();
 }
 
 function setupTutorial(){
+  resetRuntimeState();
   tutorialStep = 0;
   tutorialRideDist = 0;
   tutorialBrakeReady = false;
@@ -1869,25 +1893,25 @@ function setupTutorial(){
   totalDeliveriesThisLevel = 1;
   score = 0; combo = 1; comboTimer = 0; shake = 0;
   resetPlayerPose();
-  // no hazards in tutorial
-  dogs.forEach(d=>scene.remove(d.group)); dogs.length=0;
-  slicks.forEach(o=>scene.remove(o.group)); slicks.length=0;
-  potholes.forEach(p=>p.meshes.forEach(m=>scene.remove(m))); potholes.length=0;
-  hazes.forEach(h=>scene.remove(h.group)); hazes.length=0;
-  powerups.forEach(p=>scene.remove(p.group)); powerups.length=0;
-  // clear gifts, spawn one tutorial gift near start
-  gifts.forEach(g=>{ scene.remove(g.group); if(g._beam) scene.remove(g._beam); }); gifts.length=0;
+  clearLevelEntities();
   houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; });
-  // pick a close house/gift pair (Ama)
-  const def = houseDefs.find(h=>h.name==='Ama') || houseDefs[0];
+  // no hazards/powerups in tutorial
+  dogs.forEach(d=>{scene.remove(d.group); disposeObject(d.group);}); dogs.length=0;
+  slicks.forEach(o=>{scene.remove(o.group); disposeObject(o.group);}); slicks.length=0;
+  potholes.forEach(p=>p.meshes.forEach(m=>{scene.remove(m); disposeObject(m);})); potholes.length=0;
+  hazes.forEach(h=>{scene.remove(h.group); disposeObject(h.group);}); hazes.length=0;
+  powerups.forEach(p=>{scene.remove(p.group); disposeObject(p.group);}); powerups.length=0;
+  clearStreetCoins();
+  // one tutorial gift near start
+  gifts.forEach(g=>{ if(g._beam){scene.remove(g._beam); disposeObject(g._beam);} scene.remove(g.group); disposeObject(g.group); }); gifts.length=0;
+  const def = houseDefs[0];
   const g = makeGift(def, -10, -10);
+  g.home = g.pos.clone();
   gifts.push(g);
   tutorialTargetGift = g;
   tutorialTargetHouse = houses.find(h=>h.name===def.name) || houses[0];
-  totalDeliveriesThisLevel = 1;
   updateHUD();
   updateQuest();
-  showMsg("Tutorial: hold W / Up to ride forward", 2600);
 }
 
 function setupFreeRide(){
@@ -1898,6 +1922,7 @@ function setupFreeRide(){
   score = 0; combo = 1; comboTimer = 0; shake = 0;
   resetPlayerPose();
   clearLevelEntities();
+  spawnStreetCoins();
   updateHUD();
   updateQuest();
   showMsg("Free ride: no timer. Press R to reset.", 2400);
@@ -1950,9 +1975,11 @@ function setupLevel(fresh=false){
 
 function nextLevel(){
   level++;
+  save.unlockedLevel = Math.max(save.unlockedLevel||1, level);
+  persistSave();
   sfxLevel();
   spawnBurst(player.pos.clone().setY(1), 0xffe066, 20, 2.8, 3.5);
-  setupLevel();
+  fadeToBlack(()=>{ beginRun('playing'); });
 }
 
 function hideOverlays(){
@@ -1960,6 +1987,7 @@ function hideOverlays(){
   endOverlay.style.display='none';
   tutorialOverlay.style.display='none';
   const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
+  const s=document.getElementById('storyOverlay'); if(s) s.style.display='none';
 }
 
 function stopRun(){
@@ -1979,10 +2007,21 @@ function clearStreetCoins(){
 }
 function spawnStreetCoins(){
   clearStreetCoins();
-  const spots = [[-30,0],[30,0],[0,-30],[0,30],[-60,20],[60,-20],[-20,-60],[20,60],[-45,-45],[45,45],[0,0],[-15,45],[15,-45],[45,-10],[-45,10],[10,20],[-10,-20],[25,-25]];
-  const count = Math.min(CONFIG.coins.count, spots.length);
-  for(let i=0;i<count;i++){
-    const [x,z]=spots[i];
+  const spots = [[-30,0],[30,0],[0,-30],[0,30],[-60,20],[60,-20],[-20,-60],[20,60],[-45,-45],[45,45],[-15,45],[15,-45],[45,-10],[-45,10],[10,20],[-10,-20],[25,-25],[ -35, 35 ]];
+  let placed=0;
+  for(let i=0;i<spots.length && placed < CONFIG.coins.count;i++){
+    let [x,z]=spots[i];
+    if(typeof isSpotBlocked==='function' && isSpotBlocked(x,z,2.2)){
+      // nudge to nearest safe point
+      let ok=false;
+      for(let a=0;a<Math.PI*2 && !ok;a+=Math.PI/6){
+        for(let r=2;r<=10;r+=2){
+          const nx=x+Math.cos(a)*r, nz=z+Math.sin(a)*r;
+          if(!isSpotBlocked(nx,nz,2.2)){ x=nx; z=nz; ok=true; break; }
+        }
+      }
+      if(!ok) continue;
+    }
     const geo=new THREE.CylinderGeometry(0.7,0.7,0.12,16);
     const mat=new THREE.MeshStandardMaterial({color:0xffd34a, emissive:0xffb300, emissiveIntensity:0.35, metalness:0.5, roughness:0.35});
     const mesh=new THREE.Mesh(geo,mat);
@@ -1990,6 +2029,7 @@ function spawnStreetCoins(){
     mesh.userData.kind='coin';
     scene.add(mesh);
     streetCoins.push({mesh,x,z,active:true,baseY:1.1,phase:Math.random()*Math.PI*2});
+    placed++;
   }
 }
 function resetRuntimeState(){
@@ -2014,17 +2054,15 @@ function fadeToBlack(onMid){
 function showLevelIntro(text, onDone){
   // title/countdown overlay using message + pause simulation (timer does not run)
   simRunning=false;
+  clearKeys();
   setAppState(GameState.LEVEL_INTRO);
   showMsg(text, 1000);
-  schedule(()=>{
-    if(appState===GameState.PAUSED) return;
-    showMsg('3...', 800);
-    schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('2...', 800);
-      schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('1...', 800);
-        schedule(()=>{ if(appState===GameState.PAUSED) return; showMsg('GO!', 700); simRunning=true; setAppState(GameState.PLAYING); if(onDone) onDone(); }, 850);
-      }, 850);
-    }, 850);
-  }, 900);
+  const tick = (n)=>{
+    if(appState!==GameState.LEVEL_INTRO) return;
+    if(n>0){ showMsg(String(n)+'...', 800); schedule(()=>tick(n-1), 850); }
+    else { showMsg('GO!', 700); simRunning=true; setAppState(GameState.PLAYING); if(onDone) onDone(); }
+  };
+  schedule(()=>tick(3), 900);
 }
 
 function beginRun(mode){
@@ -2034,7 +2072,9 @@ function beginRun(mode){
   hud.style.display='block';
   quest.style.display='block';
   minimapWrap.style.display='block';
+  touchControls.style.display = isTouchDevice ? 'block' : 'none';
   dirArrow.style.display='none';
+  endOverlay.style.display='none';
   updateCameraFollow(1/60);
   renderer.render(scene, camera);
   running=true;
@@ -2044,14 +2084,19 @@ function beginRun(mode){
   rafId = requestAnimationFrame(loop);
 
   if(mode === 'tutorial'){
+    gameMode='tutorial';
+    setupTutorial();
     setAppState(GameState.TUTORIAL);
     simRunning=true;
     showMsg("Tutorial: hold W / Up to ride forward", 2600);
   } else if(mode === 'freeride'){
+    gameMode='freeride';
+    setupFreeRide();
     setAppState(GameState.FREERIDE);
     simRunning=true;
     showMsg("Free ride: no timer. Press R to reset.", 2400);
   } else {
+    gameMode='playing';
     setupLevel(true);
     simRunning=false;
     showLevelIntro(`Level ${level}: ${(["","Osu Warm-up","Makola Madness","Tarkwa Rush","Market Breather","Trotro Traffic","Harmattan Hustle","Christmas Eve Rush"][level]||'Level '+level)}`);
@@ -2083,6 +2128,7 @@ function hideMenuScreens(){
 function showMainMenu(){
   stopRun(); hideOverlays(); hideMenuScreens();
   endOverlay.style.display='none';
+  const story=document.getElementById('storyOverlay'); if(story) story.style.display='none';
   hud.style.display='none'; quest.style.display='none'; minimapWrap.style.display='none'; touchControls.style.display='none';
   setAppState(GameState.MENU); gameMode='menu';
   updateMenuUI();
@@ -2113,7 +2159,7 @@ function renderLevelSelect(){
 function startGameAtLevel(n){
   level = clamp(n,1,7);
   save.unlockedLevel = Math.max(save.unlockedLevel||1, level); persistSave();
-  startGame(level);
+  fadeToBlack(()=>startGame(level));
 }
 
 playStoryBtn.addEventListener('click', ()=>{ ensureAudio(); hideMenuScreens(); startOverlay.style.display='none'; if(!save.seenTutorial){ startTutorial(); } else { startGameAtLevel(save.unlockedLevel||1); } });
@@ -2135,15 +2181,24 @@ document.getElementById('settingAssistBtn').addEventListener('click', ()=>{ save
 document.getElementById('settingMotionBtn').addEventListener('click', ()=>{ save.settings.reduceMotion=!save.settings.reduceMotion; persistSave(); updateMenuUI(); });
 document.getElementById('settingResetBtn').addEventListener('click', ()=>{ if(confirm('Reset progress, coins, stars and settings on this device?')){ save=DEFAULT_SAVE(); persistSave(); soundOn=true; updateMenuUI(); renderLevelSelect(); showMsg('Progress reset.', 1400);} });
 
-restartBtn.addEventListener('click', ()=>{
-  endOverlay.style.display='none'; const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
-  if(gameMode==='freeride') startFreeRide(); else if(gameMode==='tutorial') startTutorial(); else setupLevel();
-});
 const endMenuBtn=document.getElementById('endMenuBtn');
 const resumeBtn=document.getElementById('resumeBtn');
 const restartLevelBtn=document.getElementById('restartLevelBtn');
 const pauseMenuBtn=document.getElementById('pauseMenuBtn');
 const hudPauseBtn=document.getElementById('hudPauseBtn');
+const nextLevelBtn=document.getElementById('nextLevelBtn');
+const storyNextBtn=document.getElementById('storyNextBtn');
+const storySkipBtn=document.getElementById('storySkipBtn');
+const storySkipAllBtn=document.getElementById('storySkipAllBtn');
+
+restartBtn.addEventListener('click', ()=>{
+  endOverlay.style.display='none'; const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
+  if(appState===GameState.LEVEL_FAILED || appState===GameState.LEVEL_COMPLETE || gameMode==='playing'){ startGameAtLevel(level); }
+  else if(gameMode==='freeride') startFreeRide();
+  else if(gameMode==='tutorial') startTutorial();
+  else startGameAtLevel(level);
+});
+if(nextLevelBtn) nextLevelBtn.addEventListener('click', ()=>{ endOverlay.style.display='none'; nextLevel(); });
 if(hudPauseBtn) hudPauseBtn.addEventListener('click', ()=>{ ensureAudio(); togglePause(); });
 if(endMenuBtn) endMenuBtn.addEventListener('click', showMainMenu);
 if(resumeBtn) resumeBtn.addEventListener('click', ()=>togglePause(false));
@@ -2151,11 +2206,11 @@ if(restartLevelBtn) restartLevelBtn.addEventListener('click', ()=>{
   const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
   const mode = pausedFromState===GameState.TUTORIAL ? 'tutorial' : pausedFromState===GameState.FREERIDE ? 'freeride' : 'game';
   running=false; simRunning=false; stopRun();
-  if(mode==='tutorial') startTutorial(); else if(mode==='freeride') startFreeRide(); else setupLevel();
+  if(mode==='tutorial') startTutorial(); else if(mode==='freeride') startFreeRide(); else startGameAtLevel(level);
 });
 if(pauseMenuBtn) pauseMenuBtn.addEventListener('click', showMainMenu);
 restartBtn.addEventListener('pointerdown', ensureAudio);
-replayTutorialBtn.addEventListener('click', startTutorial);
+replayTutorialBtn.addEventListener('click', ()=>{ save.seenTutorial=false; persistSave(); startTutorial(); });
 const playLevel1BtnOld=document.getElementById('playLevel1Btn'); if(playLevel1BtnOld) playLevel1BtnOld.addEventListener('click', ()=>startGameAtLevel(1));
 
 // Pause (Phase A basic; full menu comes Phase B)
@@ -2196,33 +2251,58 @@ window.addEventListener('keydown', (e)=>{
   if((e.key==='m' || e.key==='M') && (appState===GameState.PAUSED || appState===GameState.PLAYING || appState===GameState.TUTORIAL || appState===GameState.FREERIDE)) { setSound(!soundOn); }
 });
 
+function calcStars(){
+  if(deliveredCount <= 0) return 0;
+  const pct = deliveredCount / Math.max(1,totalDeliveriesThisLevel);
+  if(pct >= 1) return 3;
+  if(pct >= 0.7) return 2;
+  return 1;
+}
 function endGame(win){
+  simRunning=false;
   running=false;
+  clearKeys();
   stopMusic();
   stopEngine();
   hud.style.display='none';
   quest.style.display='none';
   minimapWrap.style.display='none';
+  touchControls.style.display='none';
   endOverlay.style.display='flex';
   const title = document.getElementById('endTitle');
   const sub = document.getElementById('endSubtitle');
   const stats = document.getElementById('endStats');
-  if(win){
-    title.textContent = "Christmas Saved!";
-    sub.textContent = "Accra dey feel the Bronya spirit!";
-  } else {
-    title.textContent = "Time Up!";
-    sub.textContent = "The neighbourhood still needs a few gifts...";
-  }
+  const tip = document.getElementById('endTip');
+  const nextBtn = document.getElementById('nextLevelBtn');
   const bonus = Math.max(0, Math.floor(timeLeft)) * 5;
   const total = score + (win ? bonus : 0);
+  const stars = win ? calcStars() : 0;
+  if(win){
+    setAppState(GameState.LEVEL_COMPLETE);
+    save.stars[level] = Math.max(save.stars[level]||0, stars);
+    save.bestScore[level] = Math.max(save.bestScore[level]||0, total);
+    save.unlockedLevel = Math.max(save.unlockedLevel||1, Math.min(7, level+1));
+    save.coins = (save.coins||0) + CONFIG.rewards.levelClearCoins + (stars*CONFIG.rewards.starCoins);
+    save.xp = (save.xp||0) + CONFIG.rewards.xpPerLevel + (deliveredCount*CONFIG.rewards.xpPerDelivery);
+    persistSave();
+    title.textContent = level>=7 ? "Christmas Saved!" : "Level Complete!";
+    sub.textContent = level>=7 ? "Accra dey feel the Bronya spirit!" : "Nice delivery run!";
+    if(nextBtn){ nextBtn.style.display = level>=7 ? 'none' : 'inline-block'; nextBtn.textContent='Next Level'; }
+  } else {
+    setAppState(GameState.LEVEL_FAILED);
+    title.textContent = "Time Up!";
+    sub.textContent = "The neighbourhood still needs a few gifts...";
+    if(nextBtn){ nextBtn.style.display='none'; }
+  }
   stats.innerHTML = `
-    <div class="statline">Level reached: <span class="accent">${level}</span></div>
-    <div class="statline">Deliveries this level: <span class="accent">${deliveredCount}/${totalDeliveriesThisLevel}</span></div>
+    <div class="statline">Level: <span class="accent">${level}</span> ${win?`&nbsp; Stars: <span class="accent">${'?'.repeat(stars)}${'?'.repeat(3-stars)}</span>`:''}</div>
+    <div class="statline">Deliveries: <span class="accent">${deliveredCount}/${totalDeliveriesThisLevel}</span></div>
     <div class="statline">Score: <span class="accent">${score}</span>${win?` <span style="color:#6a5644">( + time bonus ${bonus} )</span>`:''}</div>
     <div class="statline">Total: <span class="accent" style="font-size:30px">${total}</span></div>
-    <div class="statline" style="margin-top:10px;color:#5a4634;font-size:16px">Best trick: chain deliveries fast for combos. Jollof = speed, sobolo = +time.</div>
+    <div class="statline">Candy canes: <span class="accent">${save.coins||0}</span> &nbsp; XP: <span class="accent">${save.xp||0}</span></div>
   `;
+  if(tip) tip.textContent = win ? "Tip: chain deliveries fast for combo bonus." : "Tip: brake early, grab nearby gifts first, and avoid potholes.";
+  updateMenuUI();
   if(win){ sfxDeliver(); setTimeout(sfxDeliver, 250); } else { sfxWrong(); }
 }
 
@@ -2823,7 +2903,8 @@ function loop(now){
 window.render_game_to_text = function(){
   const payload = {
     coordinateSystem: "origin center, +x east, +z south, y up",
-    mode: !running && endOverlay.style.display==='flex' ? 'game_over' : (running ? 'playing' : 'menu'),
+    appState,
+    mode: !running && endOverlay.style.display==='flex' ? 'game_over' : (running ? (gameMode||'playing') : 'menu'),
     timeLeft: Number(timeLeft.toFixed(2)),
     score,
     combo,
