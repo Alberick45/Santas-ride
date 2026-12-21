@@ -105,7 +105,21 @@
     padding:0 12px; pointer-events:none; justify-content:space-between; align-items:flex-end;
   }
   .touchCluster{display:flex; gap:10px; pointer-events:auto; align-items:flex-end;}
-  .touchBtn{
+  
+.menuBtn, .menuBtnPrimary{
+  appearance:none; border:0; cursor:pointer; width:100%;
+  padding:12px 16px; border-radius:14px; font: 900 18px "Baloo 2", system-ui, sans-serif;
+  pointer-events:auto; text-align:left;
+}
+.menuBtnPrimary{ color:#fff; background:linear-gradient(#e5483f,#c43222); box-shadow:0 5px 0 #8f1f14; text-align:center; font-size:22px; }
+.menuBtn{ color:#5a2d00; background:linear-gradient(#ffe89a,#f3c86a); box-shadow:0 5px 0 #c9962e; }
+.menuBtn:active,.menuBtnPrimary:active{ transform:translateY(2px); box-shadow:0 3px 0 rgba(0,0,0,.2); }
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-weight:800;color:#5a3a1e;font-size:14px;}
+.setRow input[type=range]{width:46%;}
+.setSelect{padding:8px 10px;border-radius:10px;border:1px solid #e1c78f;background:#fff8e8;font:800 14px 'Baloo 2', sans-serif;color:#5a3a1e;}
+#fpsCounter{position:fixed;left:10px;bottom:10px;z-index:25;background:rgba(0,0,0,.55);color:#9ff59f;padding:6px 8px;border-radius:8px;font:700 12px monospace;display:none;pointer-events:none;}
+body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-size:22px;} body.bigText #quest, body.bigText #quest .muted{font-size:18px;} body.bigText .menuBtn{font-size:20px;} body.bigText .small{font-size:15px;}
+.touchBtn{
     width:72px; height:72px; border-radius:18px; border:3px solid rgba(90,59,30,.6);
     background:rgba(255,248,220,.88); color:#2b1d12; font-size:28px; font-weight:900;
     box-shadow:0 6px 14px rgba(0,0,0,.18); display:flex; align-items:center; justify-content:center;
@@ -301,16 +315,56 @@
 </div>
 
 <div class="overlay" id="settingsOverlay" style="display:none;pointer-events:auto;">
-  <div class="card" style="max-width:760px;">
+  <div class="card" style="max-width:860px;">
     <h1 class="title" style="font-size:clamp(30px,6vw,52px);">Settings</h1>
-    <div class="panel">
-      <div style="display:flex;flex-wrap:wrap;gap:10px;">
-        <button id="settingSoundBtn" class="menuBtn">Sound: On</button>
-        <button id="settingAssistBtn" class="menuBtn">Assist Mode: Off</button>
-        <button id="settingMotionBtn" class="menuBtn">Reduce Motion: Off</button>
-        <button id="settingResetBtn" class="menuBtn" style="background:linear-gradient(#ffd0c8,#f2a59a);color:#6a1f14;">Reset Progress</button>
+    <div class="grid">
+      <div class="panel">
+        <h3>Audio</h3>
+        <label class="setRow">Master <input id="setMasterVol" type="range" min="0" max="1" step="0.05"></label>
+        <label class="setRow">Music <input id="setMusicVol" type="range" min="0" max="1" step="0.05"></label>
+        <label class="setRow">Effects <input id="setSfxVol" type="range" min="0" max="1" step="0.05"></label>
+        <button id="settingSoundBtn" class="menuBtn" style="margin-top:8px;">Mute: Off</button>
       </div>
-      <div class="small" style="margin-top:12px;">Settings save on this device. More graphics/control options come next phase.</div>
+      <div class="panel">
+        <h3>Graphics</h3>
+        <label class="setRow">Quality
+          <select id="setGraphics" class="setSelect">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <button id="settingFpsBtn" class="menuBtn" style="margin-top:8px;">FPS Counter: Off</button>
+        <div class="small" style="margin-top:8px;">Low/Medium reduce shadows, pixel ratio and fog distance for smoother play.</div>
+      </div>
+      <div class="panel">
+        <h3>Controls</h3>
+        <label class="setRow">Touch controls
+          <select id="setTouch" class="setSelect">
+            <option value="auto">Auto</option>
+            <option value="on">On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="setRow">Control size
+          <select id="setControlSize" class="setSelect">
+            <option value="small">Small</option>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        <label class="setRow">Steering sensitivity <input id="setSteer" type="range" min="0.6" max="1.6" step="0.05"></label>
+        <label class="setRow">Camera distance <input id="setCamDist" type="range" min="0.8" max="1.4" step="0.05"></label>
+        <div class="small" style="margin-top:8px;">Keyboard: WASD/Arrows, Space brake, Esc pause, M mute.</div>
+      </div>
+      <div class="panel">
+        <h3>Accessibility</h3>
+        <button id="settingAssistBtn" class="menuBtn">Assist Mode: Off</button>
+        <button id="settingMotionBtn" class="menuBtn" style="margin-top:8px;">Reduce Motion: Off</button>
+        <button id="settingColorBlindBtn" class="menuBtn" style="margin-top:8px;">Colour-blind Beacons: Off</button>
+        <button id="settingBigTextBtn" class="menuBtn" style="margin-top:8px;">Bigger Text: Off</button>
+        <button id="settingResetBtn" class="menuBtn" style="margin-top:10px;background:linear-gradient(#ffd0c8,#f2a59a);color:#6a1f14;">Reset Progress</button>
+      </div>
     </div>
     <div class="btnrow"><button id="settingsBackBtn">Back</button></div>
   </div>
@@ -373,6 +427,25 @@
       <button id="storySkipBtn" style="background:linear-gradient(#ffe89a,#f3c86a);color:#5a2d00;box-shadow:0 6px 0 #c9962e;">Skip</button>
       <button id="storySkipAllBtn" style="background:linear-gradient(#6b8aa8,#4e6b86);color:#fff;box-shadow:0 6px 0 #35506a;">Skip All</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="multiplayerOverlay" style="display:none;pointer-events:auto;">
+  <div class="card" style="max-width:760px;">
+    <h1 class="title" style="font-size:clamp(30px,6vw,52px);">Play With Friends</h1>
+    <div class="subtitle">Online rooms are coming in Phase E. For now, play together on one device.</div>
+    <div class="panel">
+      <h3>Same-device mode (available now)</h3>
+      <div class="tip">Pass the keyboard: Player 1 plays a level, then Player 2 tries the same level. Highest total wins.</div>
+      <div class="btnrow" style="margin-top:10px;">
+        <button id="localVersusBtn">Start Pass-the-Keyboard (Level 1)</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:10px;">
+      <h3>Online rooms (scaffold)</h3>
+      <div class="small">Server module will use Node.js + WebSocket rooms (Socket.IO) for 2-6 players, host/ready, shared seed, and server-validated deliveries. If server is unreachable, this local mode stays available.</div>
+    </div>
+    <div class="btnrow"><button id="multiBackBtn">Back</button></div>
   </div>
 </div>
 
@@ -485,14 +558,30 @@ const CONFIG = {
 // ---------- SAVE / PROGRESS ----------
 const SAVE_KEY = 'santaride_save_v1';
 const DEFAULT_SAVE = () => ({
-  version: 1,
+  version: 2,
   seenTutorial: false,
   coins: 0,
   xp: 0,
   unlockedLevel: 1,
   stars: {}, // level -> 0..3
   bestScore: {},
-  settings: { soundOn: true, reduceMotion:false, assist:false, showFps:false, graphics:'high' },
+  settings: {
+    masterVolume: 0.8,
+    musicVolume: 0.7,
+    sfxVolume: 0.9,
+    muted: false,
+    graphics: 'high', // low|medium|high
+    showFps: false,
+    touchControls: 'auto', // auto|on|off
+    controlSize: 'normal', // small|normal|large
+    steeringSensitivity: 1.0,
+    cameraDistance: 1.0,
+    assist: false,
+    reduceMotion: false,
+    colorBlind: false,
+    bigText: false,
+    leftHanded: false
+  },
   badges: {},
   selected: { paint:'#d9412f', hat:'#d9412f', title:'New Rider' }
 });
@@ -568,9 +657,33 @@ scene.add(fill);
 
 // ---------- AUDIO (simple synth) ----------
 let audioCtx = null;
-function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }
+let masterGain=null, musicGain=null, sfxGain=null;
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(!masterGain){
+    masterGain = audioCtx.createGain();
+    musicGain = audioCtx.createGain();
+    sfxGain = audioCtx.createGain();
+    musicGain.connect(masterGain);
+    sfxGain.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+    applyAudioSettings();
+  }
+  if(audioCtx.state==='suspended') audioCtx.resume();
+}
+function applyAudioSettings(){
+  const s=save.settings||{};
+  const master = (s.muted?0:(s.masterVolume ?? 0.8));
+  const music = (s.musicVolume ?? 0.7);
+  const sfx = (s.sfxVolume ?? 0.9);
+  if(masterGain) masterGain.gain.value = master;
+  if(musicGain) musicGain.gain.value = music;
+  if(sfxGain) sfxGain.gain.value = sfx;
+  soundOn = !s.muted;
+}
 function beep(freq=440, dur=0.12, type='sine', vol=0.08, slide=0, when=0){
   if(!audioCtx) return;
+  ensureAudio();
   const t = audioCtx.currentTime + when;
   const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
   o.type=type; o.frequency.setValueAtTime(freq, t);
@@ -578,7 +691,7 @@ function beep(freq=440, dur=0.12, type='sine', vol=0.08, slide=0, when=0){
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t+0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
-  o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  o.connect(g); g.connect(sfxGain || masterGain || audioCtx.destination); o.start(t); o.stop(t+dur);
 }
 function sfxPickup(){
   // pentatonic chime
@@ -615,15 +728,24 @@ let melodyIdx = 0;
 function startMusic(){
   stopMusic(); musicOn=true; melodyIdx=0;
   const tempo = 210; // ms per beat
+  function playNote(freq, dur, type, vol, when=0){
+    if(!audioCtx || freq<=0) return;
+    ensureAudio();
+    const t = audioCtx.currentTime + when;
+    const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(musicGain || masterGain || audioCtx.destination); o.start(t); o.stop(t+dur);
+  }
   const tick = ()=>{
     if(!musicOn || !audioCtx) return;
     const [f,b] = JB[melodyIdx % JB.length];
     const dur = Math.max(0.08, b*tempo/1000 - 0.03);
-    beep(f, dur, 'triangle', 0.028);
-    // soft harmony on strong beats
-    if(melodyIdx % 4 === 0) beep(f/2, dur*0.8, 'sine', 0.012);
-    // twinkle
-    if(melodyIdx % 8 === 0) beep(f*2, 0.08, 'sine', 0.008);
+    playNote(f, dur, 'triangle', 0.028);
+    if(melodyIdx % 4 === 0) playNote(f/2, dur*0.8, 'sine', 0.012);
+    if(melodyIdx % 8 === 0) playNote(f*2, 0.08, 'sine', 0.008);
     melodyIdx++;
     musicTimer = setTimeout(tick, b*tempo);
   };
@@ -634,6 +756,7 @@ function stopMusic(){ musicOn=false; clearTimeout(musicTimer); musicTimer=null; 
 let engineOsc=null, engineGain=null;
 function startEngine(){
   if(!audioCtx || engineOsc) return;
+  ensureAudio();
   engineOsc = audioCtx.createOscillator();
   engineGain = audioCtx.createGain();
   const filt = audioCtx.createBiquadFilter();
@@ -641,7 +764,7 @@ function startEngine(){
   engineOsc.type='sawtooth';
   engineOsc.frequency.value = 70;
   engineGain.gain.value = 0.0001;
-  engineOsc.connect(filt); filt.connect(engineGain); engineGain.connect(audioCtx.destination);
+  engineOsc.connect(filt); filt.connect(engineGain); engineGain.connect(sfxGain || masterGain || audioCtx.destination);
   engineOsc.start();
 }
 function updateEngine(){
@@ -663,6 +786,51 @@ const GameState = {
   PLAYING:'PLAYING', PAUSED:'PAUSED', LEVEL_COMPLETE:'LEVEL_COMPLETE', LEVEL_FAILED:'LEVEL_FAILED',
   TUTORIAL:'TUTORIAL', FREERIDE:'FREERIDE'
 };
+
+// ---------- STORY DATA (editable) ----------
+const STORY = [
+  { id:'intro', chapter:'Prologue', speaker:'Santa', portrait:'????', title:'Harmattan Trouble', text:"Eii! Harmattan wind don scatter the Christmas gifts across Accra. The sleigh can't land for the busy streets.", nextLabel:'Next' },
+  { id:'mechanic', chapter:'Prologue', speaker:'Auntie Ama (Mechanic)', portrait:'???????', title:'Borrow the Aboboyaa', text:"Take my aboboyaa, Santa. If you move smart and brake early, we go save Bronya for everybody.", nextLabel:'Start' },
+  { id:'level2', chapter:'Level 2', speaker:'Kojo', portrait:'????', title:'Text From Kojo', text:"Santa please! The gifts dey mix up. Osu people dey wait. Bring the right one, ok?", nextLabel:'Go' },
+  { id:'level4', chapter:'Level 4', speaker:'Auntie Ama', portrait:'???????', title:'Market Rush', text:"Makola and the trotro stop dey busy today. Watch potholes and slow down before turns.", nextLabel:'Go' },
+  { id:'final', chapter:'Finale', speaker:'Santa', portrait:'????', title:'Christmas Eve', text:"One last run. Deliver the gifts and make the whole town light up!", nextLabel:'Deliver' }
+];
+let storyQueue = [];
+let storyAfter = null;
+function showStory(ids, after){
+  if(save.skipAllStory){ if(after) after(); return; }
+  storyQueue = (ids||[]).map(id=>STORY.find(s=>s.id===id)).filter(Boolean);
+  storyAfter = after || null;
+  if(!storyQueue.length){ if(storyAfter) storyAfter(); storyAfter=null; return; }
+  setAppState(GameState.STORY_INTRO);
+  renderStoryCard();
+  const ov=document.getElementById('storyOverlay'); if(ov) ov.style.display='flex';
+}
+function renderStoryCard(){
+  const card = storyQueue[0]; if(!card) return;
+  document.getElementById('storyChapter').textContent = card.chapter || 'Story';
+  document.getElementById('storyTitle').textContent = card.title || '';
+  document.getElementById('storySpeaker').textContent = card.speaker || '';
+  document.getElementById('storyPortrait').textContent = card.portrait || '??';
+  document.getElementById('storyText').textContent = card.text || '';
+  document.getElementById('storyNextBtn').textContent = card.nextLabel || 'Next';
+}
+function advanceStory(){
+  storyQueue.shift();
+  if(storyQueue.length){ renderStoryCard(); return; }
+  const ov=document.getElementById('storyOverlay'); if(ov) ov.style.display='none';
+  const cb = storyAfter; storyAfter=null;
+  if(cb) cb();
+}
+function skipStory(all){
+  if(all){ save.skipAllStory = true; persistSave(); }
+  storyQueue = [];
+  const ov=document.getElementById('storyOverlay'); if(ov) ov.style.display='none';
+  const cb = storyAfter; storyAfter=null;
+  if(cb) cb();
+}
+window.advanceStory = advanceStory;
+window.skipStory = skipStory;
 let appState = GameState.MAIN_MENU;
 let running=false;        // render/update loop active
 let simRunning=false;     // gameplay simulation active (false during intro/countdown/pause)
@@ -749,13 +917,50 @@ function updateJoystickFromDelta(dx,dy){
   keys['arrowup'] = touchInput.throttle > dz;
   keys['arrowdown'] = touchInput.throttle < -dz;
 }
+function shouldShowTouch(){
+  const mode = (save.settings && save.settings.touchControls) || 'auto';
+  if(mode==='on') return true;
+  if(mode==='off') return false;
+  return isTouchDevice;
+}
 function showTouchUI(){
-  const show = isTouchDevice;
+  const show = shouldShowTouch();
   const tc = document.getElementById('touchControls');
   if(tc) tc.style.display = show ? 'flex' : 'none';
-  if(touchHint) { touchHint.style.display = show ? 'block' : 'none'; setTimeout(()=>{ if(touchHint) touchHint.style.display='none'; }, 3500); }
+  if(touchHint && show) { touchHint.style.display = 'block'; setTimeout(()=>{ if(touchHint) touchHint.style.display='none'; }, 3500); }
 }
-showTouchUI();
+function applyControlSettings(){
+  const tc = document.getElementById('touchControls');
+  if(tc){
+    const size = (save.settings.controlSize||'normal');
+    const scale = size==='small'?0.85 : size==='large'?1.2 : 1.0;
+    tc.style.transform = `scale(${scale})`;
+    tc.style.transformOrigin = 'bottom left';
+  }
+  showTouchUI();
+}
+function applyGraphicsSettings(){
+  const gq = (save.settings.graphics||'high');
+  const preset = gq==='low' ? {dpr:1, shadow:0, fogNear:35, fogFar:105}
+    : gq==='medium' ? {dpr:1.25, shadow:1024, fogNear:45, fogFar:130}
+    : {dpr:(isTouchDevice?CONFIG.perf.mobileMaxDPR:CONFIG.perf.desktopMaxDPR), shadow:(isTouchDevice?CONFIG.perf.mobileShadowMap:CONFIG.perf.desktopShadowMap), fogNear:isTouchDevice?45:55, fogFar:isTouchDevice?130:165};
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, preset.dpr));
+  renderer.shadowMap.enabled = preset.shadow > 0;
+  if(sun && sun.shadow){ if(preset.shadow>0){ sun.shadow.mapSize.set(preset.shadow,preset.shadow); sun.castShadow=true; sun.shadow.map?.dispose?.(); sun.shadow.map=null; } else { sun.castShadow=false; } }
+  if(scene.fog){ scene.fog.near = preset.fogNear; scene.fog.far = preset.fogFar; }
+}
+function applyAccessibilitySettings(){
+  document.body.classList.toggle('bigText', !!save.settings.bigText);
+}
+function applyAllSettings(){
+  applyAudioSettings();
+  applyGraphicsSettings();
+  applyControlSettings();
+  applyAccessibilitySettings();
+  const fps = document.getElementById('fpsCounter'); if(fps) fps.style.display = save.settings.showFps ? 'block':'none';
+  updateMenuUI();
+}
+applyAllSettings();
 
 function onJoyPointerDown(e){
   if(!isTouchDevice) return;
@@ -1979,7 +2184,9 @@ function nextLevel(){
   persistSave();
   sfxLevel();
   spawnBurst(player.pos.clone().setY(1), 0xffe066, 20, 2.8, 3.5);
-  fadeToBlack(()=>{ beginRun('playing'); });
+  const storyIds = level===2?['level2'] : level===4?['level4'] : level===7?['final'] : [];
+  const go = ()=>fadeToBlack(()=>{ beginRun('playing'); });
+  if(storyIds.length) showStory(storyIds, go); else go();
 }
 
 function hideOverlays(){
@@ -2072,7 +2279,7 @@ function beginRun(mode){
   hud.style.display='block';
   quest.style.display='block';
   minimapWrap.style.display='block';
-  touchControls.style.display = isTouchDevice ? 'block' : 'none';
+  applyControlSettings();
   dirArrow.style.display='none';
   endOverlay.style.display='none';
   updateCameraFollow(1/60);
@@ -2124,22 +2331,36 @@ function startFreeRide(){
 
 function hideMenuScreens(){
   [howToOverlay,levelSelectOverlay,settingsOverlay,rewardsOverlay].forEach(el=>{ if(el) el.style.display='none'; });
+  const m=document.getElementById('multiplayerOverlay'); if(m) m.style.display='none';
+  const st=document.getElementById('storyOverlay'); if(st) st.style.display='none';
 }
 function showMainMenu(){
   stopRun(); hideOverlays(); hideMenuScreens();
-  endOverlay.style.display='none';
-  const story=document.getElementById('storyOverlay'); if(story) story.style.display='none';
+  ['howToOverlay','levelSelectOverlay','settingsOverlay','rewardsOverlay','multiplayerOverlay','storyOverlay','pauseOverlay','endOverlay','tutorialOverlay'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
   hud.style.display='none'; quest.style.display='none'; minimapWrap.style.display='none'; touchControls.style.display='none';
+  dirArrow.style.display='none';
   setAppState(GameState.MENU); gameMode='menu';
   updateMenuUI();
   startOverlay.style.display='flex';
 }
 function updateMenuUI(){
   if(menuProgressText) menuProgressText.textContent = `Candy canes: ${save.coins||0} | XP: ${save.xp||0} | Unlocked: Level ${save.unlockedLevel||1}`;
-  const soundBtn=document.getElementById('settingSoundBtn'); if(soundBtn) soundBtn.textContent = `Sound: ${soundOn?'On':'Off'}`;
+  const soundBtn=document.getElementById('settingSoundBtn'); if(soundBtn) soundBtn.textContent = `Mute: ${save.settings.muted?'On':'Off'}`;
   const assistBtn=document.getElementById('settingAssistBtn'); if(assistBtn) assistBtn.textContent = `Assist Mode: ${save.settings.assist?'On':'Off'}`;
   const motionBtn=document.getElementById('settingMotionBtn'); if(motionBtn) motionBtn.textContent = `Reduce Motion: ${save.settings.reduceMotion?'On':'Off'}`;
-  if(rewardsSummary) rewardsSummary.innerHTML = `<b>Candy Canes:</b> ${save.coins||0}<br><b>XP:</b> ${save.xp||0}<br><b>Best unlocked level:</b> ${save.unlockedLevel||1}<br><b>Stars:</b> ${Object.values(save.stars||{}).reduce((a,b)=>a+Number(b||0),0)}`;
+  const fpsBtn=document.getElementById('settingFpsBtn'); if(fpsBtn) fpsBtn.textContent = `FPS Counter: ${save.settings.showFps?'On':'Off'}`;
+  const cbBtn=document.getElementById('settingColorBlindBtn'); if(cbBtn) cbBtn.textContent = `Colour-blind Beacons: ${save.settings.colorBlind?'On':'Off'}`;
+  const btBtn=document.getElementById('settingBigTextBtn'); if(btBtn) btBtn.textContent = `Bigger Text: ${save.settings.bigText?'On':'Off'}`;
+  const setVal=(id,val)=>{ const el=document.getElementById(id); if(el && el.value!==String(val)) el.value=String(val); };
+  setVal('setMasterVol', save.settings.masterVolume ?? 0.8);
+  setVal('setMusicVol', save.settings.musicVolume ?? 0.7);
+  setVal('setSfxVol', save.settings.sfxVolume ?? 0.9);
+  setVal('setGraphics', save.settings.graphics || 'high');
+  setVal('setTouch', save.settings.touchControls || 'auto');
+  setVal('setControlSize', save.settings.controlSize || 'normal');
+  setVal('setSteer', save.settings.steeringSensitivity ?? 1.0);
+  setVal('setCamDist', save.settings.cameraDistance ?? 1.0);
+  if(rewardsSummary) rewardsSummary.innerHTML = `<b>Candy Canes:</b> ${save.coins||0}<br><b>XP:</b> ${save.xp||0}<br><b>Best unlocked level:</b> ${save.unlockedLevel||1}<br><b>Stars:</b> ${Object.values(save.stars||{}).reduce((a,b)=>a+Number(b||0),0)}<br><b>Badges:</b> ${Object.keys(save.badges||{}).length?Object.keys(save.badges).join(', '):'None yet'}`;
 }
 function renderLevelSelect(){
   const grid=document.getElementById('levelGrid'); if(!grid) return;
@@ -2162,24 +2383,43 @@ function startGameAtLevel(n){
   fadeToBlack(()=>startGame(level));
 }
 
-playStoryBtn.addEventListener('click', ()=>{ ensureAudio(); hideMenuScreens(); startOverlay.style.display='none'; if(!save.seenTutorial){ startTutorial(); } else { startGameAtLevel(save.unlockedLevel||1); } });
+playStoryBtn.addEventListener('click', ()=>{ 
+  ensureAudio(); hideMenuScreens(); startOverlay.style.display='none';
+  const go = ()=>{ if(!save.seenTutorial){ startTutorial(); } else { startGameAtLevel(save.unlockedLevel||1); } };
+  if(!save.seenStoryIntro){ save.seenStoryIntro=true; persistSave(); showStory(['intro','mechanic'], go); }
+  else go();
+});
 freeRideBtn.addEventListener('click', ()=>{ ensureAudio(); hideMenuScreens(); startOverlay.style.display='none'; startFreeRide(); });
 if(freeRideBtnTutorial) freeRideBtnTutorial.addEventListener('click', ()=>{ ensureAudio(); hideMenuScreens(); startOverlay.style.display='none'; startFreeRide(); });
 levelSelectBtn.addEventListener('click', ()=>{ ensureAudio(); renderLevelSelect(); hideMenuScreens(); startOverlay.style.display='none'; levelSelectOverlay.style.display='flex'; });
 howToBtn.addEventListener('click', ()=>{ hideMenuScreens(); startOverlay.style.display='none'; howToOverlay.style.display='flex'; });
 rewardsBtn.addEventListener('click', ()=>{ updateMenuUI(); hideMenuScreens(); startOverlay.style.display='none'; rewardsOverlay.style.display='flex'; });
 settingsBtn.addEventListener('click', ()=>{ updateMenuUI(); hideMenuScreens(); startOverlay.style.display='none'; settingsOverlay.style.display='flex'; });
-friendsBtn.addEventListener('click', ()=>{ showMsg('Play With Friends: online rooms come in Phase E. For now use Free Ride / Pass-the-keyboard.', 2600); });
+friendsBtn.addEventListener('click', ()=>{
+  hideMenuScreens(); startOverlay.style.display='none';
+  multiplayerOverlay.style.display='flex';
+});
 
 document.getElementById('howToBackBtn').addEventListener('click', showMainMenu);
 document.getElementById('levelsBackBtn').addEventListener('click', showMainMenu);
-document.getElementById('settingsBackBtn').addEventListener('click', showMainMenu);
+document.getElementById('settingsBackBtn').onclick = ()=>{ persistSave(); applyAllSettings(); if(window._settingsReturnToPause && appState===GameState.PAUSED){ settingsOverlay.style.display='none'; window._settingsReturnToPause=false; document.getElementById('pauseOverlay').style.display='flex'; return; } showMainMenu(); };
 document.getElementById('rewardsBackBtn').addEventListener('click', showMainMenu);
 
-document.getElementById('settingSoundBtn').addEventListener('click', ()=>{ setSound(!soundOn); save.settings.soundOn=soundOn; persistSave(); updateMenuUI(); });
+document.getElementById('settingSoundBtn').addEventListener('click', ()=>{ setSound(save.settings.muted); save.settings.muted=!soundOn; persistSave(); applyAudioSettings(); updateMenuUI(); });
 document.getElementById('settingAssistBtn').addEventListener('click', ()=>{ save.settings.assist=!save.settings.assist; persistSave(); updateMenuUI(); showMsg(save.settings.assist?'Assist mode on: more time, easier pickups.':'Assist mode off.', 1600); });
-document.getElementById('settingMotionBtn').addEventListener('click', ()=>{ save.settings.reduceMotion=!save.settings.reduceMotion; persistSave(); updateMenuUI(); });
-document.getElementById('settingResetBtn').addEventListener('click', ()=>{ if(confirm('Reset progress, coins, stars and settings on this device?')){ save=DEFAULT_SAVE(); persistSave(); soundOn=true; updateMenuUI(); renderLevelSelect(); showMsg('Progress reset.', 1400);} });
+document.getElementById('settingMotionBtn').addEventListener('click', ()=>{ save.settings.reduceMotion=!save.settings.reduceMotion; persistSave(); applyAccessibilitySettings(); updateMenuUI(); });
+document.getElementById('settingFpsBtn').addEventListener('click', ()=>{ save.settings.showFps=!save.settings.showFps; persistSave(); applyAllSettings(); });
+document.getElementById('settingColorBlindBtn').addEventListener('click', ()=>{ save.settings.colorBlind=!save.settings.colorBlind; persistSave(); updateMenuUI(); });
+document.getElementById('settingBigTextBtn').addEventListener('click', ()=>{ save.settings.bigText=!save.settings.bigText; persistSave(); applyAccessibilitySettings(); updateMenuUI(); });
+document.getElementById('settingResetBtn').addEventListener('click', ()=>{ if(confirm('Reset progress, coins, stars and settings on this device?')){ save=DEFAULT_SAVE(); persistSave(); soundOn=!save.settings.muted; applyAllSettings(); renderLevelSelect(); showMsg('Progress reset.', 1400);} });
+document.getElementById('setMasterVol').addEventListener('input', e=>{ save.settings.masterVolume=parseFloat(e.target.value); persistSave(); applyAudioSettings(); });
+document.getElementById('setMusicVol').addEventListener('input', e=>{ save.settings.musicVolume=parseFloat(e.target.value); persistSave(); applyAudioSettings(); });
+document.getElementById('setSfxVol').addEventListener('input', e=>{ save.settings.sfxVolume=parseFloat(e.target.value); persistSave(); applyAudioSettings(); });
+document.getElementById('setGraphics').addEventListener('change', e=>{ save.settings.graphics=e.target.value; persistSave(); applyGraphicsSettings(); updateMenuUI(); });
+document.getElementById('setTouch').addEventListener('change', e=>{ save.settings.touchControls=e.target.value; persistSave(); applyControlSettings(); updateMenuUI(); });
+document.getElementById('setControlSize').addEventListener('change', e=>{ save.settings.controlSize=e.target.value; persistSave(); applyControlSettings(); updateMenuUI(); });
+document.getElementById('setSteer').addEventListener('input', e=>{ save.settings.steeringSensitivity=parseFloat(e.target.value); persistSave(); });
+document.getElementById('setCamDist').addEventListener('input', e=>{ save.settings.cameraDistance=parseFloat(e.target.value); persistSave(); });
 
 const endMenuBtn=document.getElementById('endMenuBtn');
 const resumeBtn=document.getElementById('resumeBtn');
@@ -2190,6 +2430,8 @@ const nextLevelBtn=document.getElementById('nextLevelBtn');
 const storyNextBtn=document.getElementById('storyNextBtn');
 const storySkipBtn=document.getElementById('storySkipBtn');
 const storySkipAllBtn=document.getElementById('storySkipAllBtn');
+const pauseSettingsBtn=document.getElementById('pauseSettingsBtn');
+const multiplayerOverlay=document.getElementById('multiplayerOverlay');
 
 restartBtn.addEventListener('click', ()=>{
   endOverlay.style.display='none'; const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none';
@@ -2209,26 +2451,32 @@ if(restartLevelBtn) restartLevelBtn.addEventListener('click', ()=>{
   if(mode==='tutorial') startTutorial(); else if(mode==='freeride') startFreeRide(); else startGameAtLevel(level);
 });
 if(pauseMenuBtn) pauseMenuBtn.addEventListener('click', showMainMenu);
+if(pauseSettingsBtn) pauseSettingsBtn.addEventListener('click', ()=>{ const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none'; window._settingsReturnToPause = true; hideMenuScreens(); settingsOverlay.style.display='flex'; updateMenuUI(); });
+document.getElementById('multiBackBtn').addEventListener('click', showMainMenu);
+function startLocalVersus(levelNum=1){
+  window._localVersus = { active:true, round:1, scores:[], level:levelNum };
+  hideMenuScreens(); startOverlay.style.display='none';
+  showMsg('Player 1: get ready!', 1400);
+  startGameAtLevel(levelNum);
+}
+document.getElementById('localVersusBtn').addEventListener('click', ()=>{ startLocalVersus(1); });
 restartBtn.addEventListener('pointerdown', ensureAudio);
 replayTutorialBtn.addEventListener('click', ()=>{ save.seenTutorial=false; persistSave(); startTutorial(); });
+document.getElementById('storyNextBtn').addEventListener('click', advanceStory);
+document.getElementById('storySkipBtn').addEventListener('click', ()=>skipStory(false));
+document.getElementById('storySkipAllBtn').addEventListener('click', ()=>skipStory(true));
 const playLevel1BtnOld=document.getElementById('playLevel1Btn'); if(playLevel1BtnOld) playLevel1BtnOld.addEventListener('click', ()=>startGameAtLevel(1));
 
 // Pause (Phase A basic; full menu comes Phase B)
 // soundOn is initialized from save above
 function updatePauseUI(){
   const b = document.getElementById('pauseSoundLabel');
-  if(b) b.textContent = `Sound: ${soundOn ? 'On' : 'Off'} (press M)`;
+  if(b) b.textContent = `Sound: ${save.settings.muted ? 'Off' : 'On'} (press M)`;
 }
 function setSound(on){
+  save.settings.muted = !on;
   soundOn = !!on;
-  try{
-    ensureAudio();
-    if(audioCtx){
-      const t = audioCtx.currentTime || 0;
-      master.gain.cancelScheduledValues(t);
-      master.gain.setValueAtTime(soundOn ? 0.55 : 0.0001, t);
-    }
-  }catch(e){}
+  try{ ensureAudio(); applyAudioSettings(); }catch(e){}
   updatePauseUI();
   updateMenuUI();
 }
@@ -2277,6 +2525,32 @@ function endGame(win){
   const bonus = Math.max(0, Math.floor(timeLeft)) * 5;
   const total = score + (win ? bonus : 0);
   const stars = win ? calcStars() : 0;
+
+  // local versus pass-the-keyboard
+  if(window._localVersus && window._localVersus.active){
+    window._localVersus.scores.push({player:window._localVersus.round, total, delivered:deliveredCount, win});
+    if(window._localVersus.round === 1){
+      window._localVersus.round = 2;
+      title.textContent = "Player 1 Done!";
+      sub.textContent = "Pass to Player 2 for the same level.";
+      if(nextBtn){ nextBtn.style.display='inline-block'; nextBtn.textContent='Start Player 2'; nextBtn.onclick = ()=>{ endOverlay.style.display='none'; nextBtn.onclick=null; startGameAtLevel(window._localVersus.level); }; }
+      stats.innerHTML = `<div class="statline">Player 1 total: <span class="accent">${total}</span></div><div class="statline">Deliveries: <span class="accent">${deliveredCount}/${totalDeliveriesThisLevel}</span></div>`;
+      if(tip) tip.textContent = "Tip: remember potholes and best route.";
+      return;
+    } else {
+      const [p1,p2]=window._localVersus.scores;
+      const winner = p2.total===p1.total ? "It's a tie!" : (p2.total>p1.total ? "Player 2 wins!" : "Player 1 wins!");
+      title.textContent = winner;
+      sub.textContent = "Pass-the-keyboard result";
+      if(nextBtn){ nextBtn.style.display='none'; nextBtn.onclick=null; }
+      stats.innerHTML = `<div class="statline">Player 1: <span class="accent">${p1.total}</span></div><div class="statline">Player 2: <span class="accent">${p2.total}</span></div>`;
+      if(tip) tip.textContent = "Play again from Main Menu > Play With Friends.";
+      window._localVersus.active=false;
+      updateMenuUI();
+      return;
+    }
+  }
+
   if(win){
     setAppState(GameState.LEVEL_COMPLETE);
     save.stars[level] = Math.max(save.stars[level]||0, stars);
@@ -2287,12 +2561,12 @@ function endGame(win){
     persistSave();
     title.textContent = level>=7 ? "Christmas Saved!" : "Level Complete!";
     sub.textContent = level>=7 ? "Accra dey feel the Bronya spirit!" : "Nice delivery run!";
-    if(nextBtn){ nextBtn.style.display = level>=7 ? 'none' : 'inline-block'; nextBtn.textContent='Next Level'; }
+    if(nextBtn){ nextBtn.style.display = level>=7 ? 'none' : 'inline-block'; nextBtn.textContent='Next Level'; nextBtn.onclick=null; }
   } else {
     setAppState(GameState.LEVEL_FAILED);
     title.textContent = "Time Up!";
     sub.textContent = "The neighbourhood still needs a few gifts...";
-    if(nextBtn){ nextBtn.style.display='none'; }
+    if(nextBtn){ nextBtn.style.display='none'; nextBtn.onclick=null; }
   }
   stats.innerHTML = `
     <div class="statline">Level: <span class="accent">${level}</span> ${win?`&nbsp; Stars: <span class="accent">${'?'.repeat(stars)}${'?'.repeat(3-stars)}</span>`:''}</div>
@@ -2365,7 +2639,8 @@ function tryPickup(){
     if(gameMode==='tutorial' && tutorialStep < 2) continue;
     if(gameMode==='tutorial' && tutorialTargetGift && g !== tutorialTargetGift) continue;
     const d = player.pos.distanceTo(g.pos);
-    const pickR = gameMode==='tutorial' ? CONFIG.tutorial.pickupRadius : (level===1 ? CONFIG.level.level1PickupRadius : CONFIG.level.pickupRadius);
+    const assistR = (save.settings && save.settings.assist) ? 0.9 : 0;
+  const pickR = (gameMode==='tutorial' ? CONFIG.tutorial.pickupRadius : (level===1 ? CONFIG.level.level1PickupRadius : CONFIG.level.pickupRadius)) + assistR;
     if(d < pickR){
       g.active=false;
       g.group.visible=false;
@@ -2535,7 +2810,8 @@ function updatePlayer(dt){
   const accelRate = onSlick ? 10 : 28;
   const brakeRate = 34;
   const friction = onSlick ? 2.0 : 10;
-  const turnRate = onSlick ? 1.6 : 2.8;
+  const steerSens = (save.settings && save.settings.steeringSensitivity) || 1.0;
+  const turnRate = (onSlick ? 1.6 : 2.8) * steerSens;
 
   // turning (can turn while moving; a bit when reversing)
   const moving = Math.abs(player.speed) > 0.4;
@@ -2728,8 +3004,9 @@ function updateDropRings(dt){
 
 function updateCameraFollow(dt){
   // chase camera behind the okada so you can see Santa + cargo
-  const backDist = 18;
-  const height = 13;
+  const camDist = (save.settings && save.settings.cameraDistance) || 1.0;
+  const backDist = 18 * camDist;
+  const height = 13 * camDist;
   const lookAhead = 8;
   const behind = new THREE.Vector3(
     player.pos.x - Math.sin(player.dir) * backDist,
@@ -2743,12 +3020,11 @@ function updateCameraFollow(dt){
     player.pos.z + Math.cos(player.dir) * lookAhead
   );
   // shake
-  if(shake>0){
+  if(shake>0 && !(save.settings && save.settings.reduceMotion)){
     camera.position.x += (Math.random()-0.5)*shake*1.2;
     camera.position.z += (Math.random()-0.5)*shake*1.2;
-    shake *= 0.88;
-    if(shake < 0.01) shake=0;
   }
+  if(shake>0){ shake *= 0.88; if(shake < 0.01) shake=0; }
   camera.lookAt(look);
   // keep shadow map following player for crisp shadows
   sun.position.set(player.pos.x + 40, 60, player.pos.z + 20);
