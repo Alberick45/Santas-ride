@@ -2661,8 +2661,11 @@ function renderLevelSelect(){
   }
 }
 function startGameAtLevel(n){
+  const onlineMode = !!(window._online && window._online.enabled && online.room);
+  if(!onlineMode && !save.seenTutorial){ showTutorial(); return; }
   level = clamp(n,1,7);
   save.unlockedLevel = Math.max(save.unlockedLevel||1, level); persistSave();
+  if(!onlineMode) setSeededRandom(null);
   fadeToBlack(()=>startGame(level));
 }
 
@@ -2798,10 +2801,12 @@ function hookSocket(s){
   s.on('room:start', ({room})=>{
     online.room=room; mpRenderPlayers(); hideMenuScreens(); startOverlay.style.display='none'; multiplayerOverlay.style.display='none';
     if (window._localVersus) window._localVersus.active=false; // online takes over
+    online._finishSent = false;
+    online.enabled = true;
     level = room.level || 1;
     setSeededRandom(room.seed || null);
     startGameAtLevel(level);
-    showMsg(`Online room ${room.code} started!`, 1600);
+    showMsg(`Online room ${room.code} started! Race for most deliveries/score.`, 1800);
   });
   s.on('player:state', (st)=>{
     if(!st || st.id===online.playerId) return;
@@ -2821,12 +2826,55 @@ function hookSocket(s){
   s.on('game:deliver', ({playerId, giftId, houseId, score:sc, deliveries})=>{
     // mark house delivered visually if another player delivered it
     const h = houses.find(x=>x.name===houseId);
-    if(h && !h.delivered){ h.delivered=true; h.wishSprite.material.opacity=0.35; h.ring.material.opacity=0.9; showMsg(`${playerId===online.playerId?'You': 'A friend'} delivered to ${houseId}!`, 1200); }
-    if(playerId!==online.playerId && online.room){ const p=online.room.players.find(x=>x.id===playerId); if(p){ p.score=sc; p.deliveries=deliveries; } mpRenderPlayers(); }
+    if(h && !h.delivered){
+      h.delivered=true; h.wishSprite.material.opacity=0.35; h.ring.material.opacity=0.9;
+      // remove matching gift from world (remote delivery)
+      const g = gifts.find(x=>x.name===houseId && (x.active || x.group?.visible));
+      if(g){
+        g.active=false;
+        if(g._beam){ scene.remove(g._beam); disposeObject(g._beam); g._beam=null; }
+        if(g.group){ g.group.visible=false; scene.remove(g.group); disposeObject(g.group); }
+      }
+      // if I was carrying this gift, drop it (rare race condition)
+      if(player.carrying && player.carrying.name===houseId){
+        player.carrying=null; carriedVisual.visible=false; updateHUD(); updateQuest();
+      }
+      if(playerId!==online.playerId) showMsg(`A friend delivered to ${houseId}!`, 1200);
+    }
+    if(online.room){ const p=online.room.players.find(x=>x.id===playerId); if(p){ p.score=sc; p.deliveries=deliveries; } mpRenderPlayers(); }
+    // If no gifts remain in online mode, finish locally (others may have taken them)
+    if(window._online && window._online.enabled && simRunning && gameMode==='playing'){
+      const remaining = houses.filter(x=>!x.delivered).length;
+      if(remaining <= 0 || (gifts.every(g=>!g.active) && !player.carrying)){
+        simRunning=false;
+        setAppState(GameState.LEVEL_COMPLETE);
+        endGame(true);
+      }
+    }
   });
   s.on('room:results', ({room})=>{
     online.room=room; mpRenderPlayers();
-    showMsg('Race finished! Check results in room panel.', 2000);
+    const players = (room?.players||[]).slice().sort((a,b)=>(b.score||0)-(a.score||0) || (b.deliveries||0)-(a.deliveries||0));
+    const winner = players[0];
+    // If still running (other player finished/timer ended), stop and show results
+    if(simRunning || running){
+      simRunning=false; running=false; stopRun();
+    }
+    if(endOverlay){
+      endOverlay.style.display='flex';
+      const title = document.getElementById('endTitle');
+      const sub = document.getElementById('endSubtitle');
+      const stats = document.getElementById('endStats');
+      const tip = document.getElementById('endTip');
+      const nextBtn = document.getElementById('nextLevelBtn');
+      if(nextBtn) nextBtn.style.display='none';
+      if(title) title.textContent = winner ? (winner.id===online.playerId ? 'You Win!' : `${winner.name} Wins!`) : 'Race Finished';
+      if(sub) sub.textContent = 'Online room results';
+      if(stats) stats.innerHTML = players.map((p,i)=>`<div class="statline">#${i+1} ${p.name}${p.id===online.playerId?' (you)':''}: <span class="accent">${p.score||0}</span> ? ${p.deliveries||0} deliveries</div>`).join('') || '<div class="statline">No results.</div>';
+      if(tip) tip.textContent = 'Play again from Main Menu > Play With Friends.';
+    } else if(winner){
+      showMsg(`Race finished! Winner: ${winner.name} (${winner.score||0})`, 3000);
+    }
   });
   s.on('disconnect', ()=>{ online.connected=false; mpSetStatus('Disconnected. Local fallback available.'); });
 }
@@ -2930,7 +2978,11 @@ function calcStars(){
   if(pct >= 0.7) return 2;
   return 1;
 }
-function endGame(win){
+function endGame(win, reason=''){
+  const wasOnline = !!(window._online && window._online.enabled);
+  if(wasOnline){
+    try{ if(online.socket && online.connected && !online._finishSent){ online._finishSent = true; online.socket.emit('game:finish', {}); } }catch(e){}
+  }
   simRunning=false;
   running=false;
   clearKeys();
@@ -2975,6 +3027,7 @@ function endGame(win){
     }
   }
 
+  const onlineMode = !!(window._online && window._online.enabled);
   if(win){
     setAppState(GameState.LEVEL_COMPLETE);
     save.stars[level] = Math.max(save.stars[level]||0, stars);
@@ -2983,9 +3036,15 @@ function endGame(win){
     save.coins = (save.coins||0) + CONFIG.rewards.levelClearCoins + (stars*CONFIG.rewards.starCoins);
     save.xp = (save.xp||0) + CONFIG.rewards.xpPerLevel + (deliveredCount*CONFIG.rewards.xpPerDelivery);
     persistSave();
-    title.textContent = level>=7 ? "Christmas Saved!" : "Level Complete!";
-    sub.textContent = level>=7 ? "Accra dey feel the Bronya spirit!" : "Nice delivery run!";
-    if(nextBtn){ nextBtn.style.display = level>=7 ? 'none' : 'inline-block'; nextBtn.textContent='Next Level'; nextBtn.onclick=null; }
+    if(onlineMode){
+      title.textContent = reason==='timeup' ? "Time Up!" : "Deliveries Done!";
+      sub.textContent = "Waiting for other players / final scores...";
+      if(nextBtn){ nextBtn.style.display='none'; nextBtn.onclick=null; }
+    } else {
+      title.textContent = level>=7 ? "Christmas Saved!" : "Level Complete!";
+      sub.textContent = level>=7 ? "Accra dey feel the Bronya spirit!" : "Nice delivery run!";
+      if(nextBtn){ nextBtn.style.display = level>=7 ? 'none' : 'inline-block'; nextBtn.textContent='Next Level'; nextBtn.onclick=null; }
+    }
   } else {
     setAppState(GameState.LEVEL_FAILED);
     title.textContent = "Time Up!";
@@ -3627,7 +3686,13 @@ function loop(now){
   renderer.render(scene, camera);
 
   if(simRunning && gameMode==='playing' && timeLeft <= 0){
-    endGame(deliveredCount >= totalDeliveriesThisLevel);
+    const onlineMode = !!(window._online && window._online.enabled);
+    const allDone = deliveredCount >= totalDeliveriesThisLevel || houses.every(h=>h.delivered);
+    if(onlineMode){
+      endGame(true, 'timeup');
+    } else {
+      endGame(allDone);
+    }
     return;
   }
   rafId = requestAnimationFrame(loop);
