@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Save Christmas: Accra Delivery Rush</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8E%85%3C/text%3E%3C/svg%3E">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Lilita+One&display=swap');
   :root{
@@ -438,6 +439,7 @@ body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-si
       <h3>Online room</h3>
       <div class="row" style="margin-bottom:8px;"><span>Name</span><input id="mpName" type="text" maxlength="18" placeholder="Santa Rider" style="padding:8px 10px;border-radius:10px;border:1px solid #d8c7a2;min-width:180px;"></div>
       <div class="row" style="margin-bottom:8px;"><span>Room code</span><input id="mpCode" type="text" maxlength="8" placeholder="ABCDE" style="padding:8px 10px;border-radius:10px;border:1px solid #d8c7a2;min-width:120px;text-transform:uppercase;"></div>
+      <div class="row" style="margin-bottom:8px;"><span>Server URL</span><input id="mpServer" type="text" placeholder="https://your-socket-server.com" style="padding:8px 10px;border-radius:10px;border:1px solid #d8c7a2;min-width:260px;"></div>
       <div class="btnrow" style="margin-top:8px;">
         <button id="mpCreateBtn">Create Room</button>
         <button id="mpJoinBtn" style="background:linear-gradient(#ffe89a,#f3c86a);color:#5a2d00;">Join Room</button>
@@ -445,6 +447,7 @@ body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-si
         <button id="mpStartBtn" style="background:linear-gradient(#ffd36f,#f0a93a);color:#5a2d00;">Start (Host)</button>
       </div>
       <div class="small" id="mpStatus" style="margin-top:10px;">Not connected.</div>
+      <div class="small" style="margin-top:6px;color:#6a5644;">Vercel hosts the game only. Real-time rooms need a separate Node Socket.IO server. Add <code>?server=https://YOUR-SERVER</code> to this page URL.</div>
       <div class="small" id="mpPlayers" style="margin-top:6px;"></div>
     </div>
     <div class="panel">
@@ -573,7 +576,12 @@ const CONFIG = {
   snow: { enabled: true, countMobile: 450, countDesktop: 900, area: 140, yMin: 0.5, yMax: 35, speedMin: 0.5, speedMax: 1.6, drift: 0.35, size: 0.18 },
   catcher: { enabledFromLevel: 2, speed: 6.2, chaseRadius: 26, catchRadius: 2.2, cooldown: 2.5, penaltyTime: 4, penaltyScore: 15 },
   delivery: { interactRadius: 4.2, chimneyBonus: 20, interiorHoldMs: 900 },
-  multiplayer: { serverUrl: (location.hostname==='localhost'||location.hostname==='127.0.0.1') ? 'http://localhost:3001' : 'https://santaride-server.onrender.com', connectTimeoutMs: 3500 }
+  multiplayer: {
+    // Vercel is static-only for this game. Socket.IO needs a separate Node host (Render/Railway/Fly/etc).
+    // Set window.SANTARIDE_SERVER_URL or ?server=https://your-server.example before opening Play With Friends.
+    serverUrl: (new URLSearchParams(location.search).get('server') || window.SANTARIDE_SERVER_URL || ((location.hostname==='localhost'||location.hostname==='127.0.0.1') ? 'http://localhost:3001' : '')).replace(/\/$/, ''),
+    connectTimeoutMs: 3500
+  }
 };
 
 // ---------- SAVE / PROGRESS ----------
@@ -2757,18 +2765,22 @@ function mpRenderPlayers(){
 }
 function ensureSocket(){
   if(online.socket && online.connected) return Promise.resolve(online.socket);
+  if(!CONFIG.multiplayer.serverUrl){
+    mpSetStatus('Online server not configured. On Vercel (static), set a Socket.IO server URL via ?server=https://YOUR-SERVER or window.SANTARIDE_SERVER_URL. Local pass-the-keyboard works now.');
+    return Promise.reject(new Error('no server url'));
+  }
   if(typeof io === 'undefined'){
-    mpSetStatus('Online server unavailable (Socket.IO not loaded). Local mode still works.');
+    mpSetStatus('Socket.IO client not loaded. Local mode still works.');
     return Promise.reject(new Error('no socket.io'));
   }
   return new Promise((resolve,reject)=>{
     try{
-      const s = io(CONFIG.multiplayer.serverUrl, { transports:['websocket','polling'], timeout: CONFIG.multiplayer.connectTimeoutMs, auth:{ playerId: online.playerId || localStorage.getItem('sr_pid') || ('p_'+Math.random().toString(36).slice(2,10)), name: online.name || 'Player' } });
+      const s = io(CONFIG.multiplayer.serverUrl, { transports:['websocket','polling'], timeout: CONFIG.multiplayer.connectTimeoutMs, reconnection: false, auth:{ playerId: online.playerId || localStorage.getItem('sr_pid') || ('p_'+Math.random().toString(36).slice(2,10)), name: online.name || 'Player' } });
       online.socket=s;
       let done=false;
-      const timer=setTimeout(()=>{ if(done) return; done=true; try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Use local pass-the-keyboard.'); reject(new Error('timeout')); }, CONFIG.multiplayer.connectTimeoutMs);
-      s.on('connect', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=true; online.enabled=true; online.playerId = s.auth?.playerId || online.playerId; try{ localStorage.setItem('sr_pid', online.playerId); localStorage.setItem('sr_name', online.name);}catch(e){} mpSetStatus('Connected to server. Create or join a room.'); hookSocket(s); resolve(s); });
-      s.on('connect_error', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=false; mpSetStatus('Server unreachable. Local fallback available.'); reject(new Error('connect_error')); });
+      const timer=setTimeout(()=>{ if(done) return; done=true; try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Use local pass-the-keyboard, or set a valid ?server= URL.'); reject(new Error('timeout')); }, CONFIG.multiplayer.connectTimeoutMs);
+      s.on('connect', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=true; online.enabled=true; online.playerId = s.io?.opts?.auth?.playerId || online.playerId; try{ localStorage.setItem('sr_pid', online.playerId); localStorage.setItem('sr_name', online.name);}catch(e){} mpSetStatus('Connected to server. Create or join a room.'); hookSocket(s); resolve(s); });
+      s.on('connect_error', ()=>{ if(done) return; done=true; clearTimeout(timer); try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Local fallback available. (Set ?server=https://YOUR-SOCKETIO-SERVER)'); reject(new Error('connect_error')); });
     }catch(e){ mpSetStatus('Server unavailable. Local fallback available.'); reject(e); }
   });
 }
@@ -2819,17 +2831,31 @@ function hookSocket(s){
 }
 
 function initOnlineUI(){
-  const nameEl=document.getElementById('mpName'); const codeEl=document.getElementById('mpCode');
+  const nameEl=document.getElementById('mpName'); const codeEl=document.getElementById('mpCode'); const serverEl=document.getElementById('mpServer');
   try{ nameEl.value = localStorage.getItem('sr_name') || nameEl.value || ''; }catch(e){}
+  try{
+    const saved = localStorage.getItem('sr_server') || '';
+    const q = new URLSearchParams(location.search).get('server') || '';
+    if(serverEl) serverEl.value = q || saved || CONFIG.multiplayer.serverUrl || '';
+    const v = ((serverEl?.value||'').trim() || CONFIG.multiplayer.serverUrl || '').replace(/\/$/, '');
+    if(v) CONFIG.multiplayer.serverUrl = v;
+  }catch(e){}
   const getName=()=> (nameEl.value||'Player').trim().slice(0,18) || 'Player';
   const getCode=()=> (codeEl.value||'').trim().toUpperCase().slice(0,8);
+  const getServer=()=> ((serverEl?.value||'').trim() || CONFIG.multiplayer.serverUrl || '').replace(/\/$/, '');
+  const applyServer=()=>{
+    const v=getServer();
+    if(v){ CONFIG.multiplayer.serverUrl=v; try{localStorage.setItem('sr_server',v);}catch(e){} }
+    if(online.socket && !online.connected){ try{online.socket.close();}catch(e){} online.socket=null; }
+  };
+  if(serverEl) serverEl.onchange = applyServer;
   document.getElementById('mpCreateBtn').onclick = async ()=>{
-    online.name=getName(); try{localStorage.setItem('sr_name',online.name);}catch(e){}
+    online.name=getName(); applyServer(); try{localStorage.setItem('sr_name',online.name);}catch(e){}
     try{ const s=await ensureSocket(); s.emit('room:create',{name:online.name, level: level||1}); mpSetStatus('Creating room...'); }catch(e){}
   };
   document.getElementById('mpJoinBtn').onclick = async ()=>{
     online.name=getName(); const code=getCode(); if(!code){ mpSetStatus('Enter a room code.'); return; }
-    try{localStorage.setItem('sr_name',online.name);}catch(e){}
+    applyServer(); try{localStorage.setItem('sr_name',online.name);}catch(e){}
     try{ const s=await ensureSocket(); s.emit('room:join',{code,name:online.name}); mpSetStatus('Joining room...'); }catch(e){}
   };
   document.getElementById('mpReadyBtn').onclick = async ()=>{
@@ -2841,7 +2867,7 @@ function initOnlineUI(){
     if(!online.socket || !online.connected){ mpSetStatus('Connect first.'); return; }
     online.socket.emit('room:start',{});
   };
-  mpSetStatus('Ready. Create or join a room (server needed), or use local mode.');
+  mpSetStatus(CONFIG.multiplayer.serverUrl ? 'Ready. Create/join an online room, or use local mode.' : 'No online server configured (Vercel is static). Use local mode, or set Server URL for real-time rooms.');
   mpRenderPlayers();
 }
 
