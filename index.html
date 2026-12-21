@@ -433,17 +433,26 @@ body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-si
 <div class="overlay" id="multiplayerOverlay" style="display:none;pointer-events:auto;">
   <div class="card" style="max-width:760px;">
     <h1 class="title" style="font-size:clamp(30px,6vw,52px);">Play With Friends</h1>
-    <div class="subtitle">Online rooms are coming in Phase E. For now, play together on one device.</div>
+    <div class="subtitle">Real online rooms (Socket.IO) when server is available. Local pass-the-keyboard always works.</div>
     <div class="panel">
-      <h3>Same-device mode (available now)</h3>
+      <h3>Online room</h3>
+      <div class="row" style="margin-bottom:8px;"><span>Name</span><input id="mpName" type="text" maxlength="18" placeholder="Santa Rider" style="padding:8px 10px;border-radius:10px;border:1px solid #d8c7a2;min-width:180px;"></div>
+      <div class="row" style="margin-bottom:8px;"><span>Room code</span><input id="mpCode" type="text" maxlength="8" placeholder="ABCDE" style="padding:8px 10px;border-radius:10px;border:1px solid #d8c7a2;min-width:120px;text-transform:uppercase;"></div>
+      <div class="btnrow" style="margin-top:8px;">
+        <button id="mpCreateBtn">Create Room</button>
+        <button id="mpJoinBtn" style="background:linear-gradient(#ffe89a,#f3c86a);color:#5a2d00;">Join Room</button>
+        <button id="mpReadyBtn" style="background:linear-gradient(#9be28a,#5fbe5a);color:#163d14;">Ready</button>
+        <button id="mpStartBtn" style="background:linear-gradient(#ffd36f,#f0a93a);color:#5a2d00;">Start (Host)</button>
+      </div>
+      <div class="small" id="mpStatus" style="margin-top:10px;">Not connected.</div>
+      <div class="small" id="mpPlayers" style="margin-top:6px;"></div>
+    </div>
+    <div class="panel">
+      <h3>Same-device mode (fallback)</h3>
       <div class="tip">Pass the keyboard: Player 1 plays a level, then Player 2 tries the same level. Highest total wins.</div>
       <div class="btnrow" style="margin-top:10px;">
         <button id="localVersusBtn">Start Pass-the-Keyboard (Level 1)</button>
       </div>
-    </div>
-    <div class="panel" style="margin-top:10px;">
-      <h3>Online rooms (scaffold)</h3>
-      <div class="small">Server module will use Node.js + WebSocket rooms (Socket.IO) for 2-6 players, host/ready, shared seed, and server-validated deliveries. If server is unreachable, this local mode stays available.</div>
     </div>
     <div class="btnrow"><button id="multiBackBtn">Back</button></div>
   </div>
@@ -462,13 +471,21 @@ body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-si
   </div>
 </div>
 </div>
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js" crossorigin="anonymous"></script>
 <script type="module">
 import * as THREE from 'https://esm.sh/three@0.160.0';
 
 // ---------- UTIL ----------
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const rand=(a,b)=>Math.random()*(b-a)+a;
-const pick=a=>a[Math.floor(Math.random()*a.length)];
+let _srRand = Math.random;
+function srRandom(){ return _srRand(); }
+function setSeededRandom(seed){
+  if(seed==null){ _srRand = Math.random; return; }
+  let t = (seed>>>0) || 1;
+  _srRand = function(){ t += 0x6D2B79F5; let r = Math.imul(t ^ (t>>>15), 1|t); r ^= r + Math.imul(r ^ (r>>>7), 61|r); return ((r ^ (r>>>14))>>>0) / 4294967296; };
+}
+const rand=(a,b)=>srRandom()*(b-a)+a;
+const pick=a=>a[Math.floor(srRandom()*a.length)];
 const dist2=(a,b)=>{const dx=a.x-b.x, dz=a.z-b.z; return dx*dx+dz*dz;};
 
 // ---------- DOM ----------
@@ -552,7 +569,11 @@ const CONFIG = {
     desktopShadowMap: 2048,
     lowFpsThreshold: 40,
     lowFpsSeconds: 3
-  }
+  },
+  snow: { enabled: true, countMobile: 450, countDesktop: 900, area: 140, yMin: 0.5, yMax: 35, speedMin: 0.5, speedMax: 1.6, drift: 0.35, size: 0.18 },
+  catcher: { enabledFromLevel: 2, speed: 6.2, chaseRadius: 26, catchRadius: 2.2, cooldown: 2.5, penaltyTime: 4, penaltyScore: 15 },
+  delivery: { interactRadius: 4.2, chimneyBonus: 20, interiorHoldMs: 900 },
+  multiplayer: { serverUrl: (location.hostname==='localhost'||location.hostname==='127.0.0.1') ? 'http://localhost:3001' : 'https://santaride-server.onrender.com', connectTimeoutMs: 3500 }
 };
 
 // ---------- SAVE / PROGRESS ----------
@@ -612,7 +633,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xecd9a8, isTouchDevice ? 45 : 55, isTouchDevice ? 130 : 165);
+// Dawn atmosphere
+scene.background = new THREE.Color(0xf7b36a);
+scene.fog = new THREE.Fog(0xf2c89a, isTouchDevice ? 60 : 80, isTouchDevice ? 190 : 260);
 
 // Perspective follow camera (behind Santa's okada)
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500);
@@ -840,7 +863,7 @@ function schedule(fn, ms){ const id=setTimeout(()=>{ pendingTimeouts = pendingTi
 function clearScheduled(){ pendingTimeouts.forEach(clearTimeout); pendingTimeouts=[]; }
 function setAppState(s){ appState = s; gameMode = (s===GameState.TUTORIAL)?'tutorial' : (s===GameState.FREERIDE)?'freeride' : (s===GameState.PLAYING||s===GameState.LEVEL_INTRO||s===GameState.PAUSED||s===GameState.LEVEL_COMPLETE||s===GameState.LEVEL_FAILED)?'playing' : 'menu'; }
 
-let timeLeft=120, score=0, combo=1, comboTimer=0, deliveredCount=0, totalDeliveriesThisLevel=6;
+let timeLeft=120, score=0, combo=1, bestCombo=1, comboTimer=0, deliveredCount=0, totalDeliveriesThisLevel=6;
 let level=1;
 let lastTime=0;
 let shake=0;
@@ -1214,18 +1237,47 @@ function makePalm(x,z){
 }
 
 function makeHouse(x,z,opts){
-  const {name, wish, body='#e7c98a', roof='#9a8a7a', accent='#2f7a4a', door='#6a4328', w=7, d=6, h=3.4, rot=0, signText=null} = opts;
+  const {name, wish, body='#e7c98a', roof='#9a8a7a', accent='#2f7a4a', door='#6a4328', w=7, d=6, h=3.4, rot=0, signText=null, stories=1, hasGate=false, hasChimney=true, yardTrees=1} = opts;
   const g=new THREE.Group();
   const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshLambertMaterial({color:body}));
   b.position.y=h/2; b.castShadow=true; b.receiveShadow=true; g.add(b);
+  // optional second story
+  let totalH = h;
+  if(stories >= 2){
+    const h2 = 2.6;
+    const b2=new THREE.Mesh(new THREE.BoxGeometry(w*0.82,h2,d*0.82), new THREE.MeshLambertMaterial({color:body}));
+    b2.position.y=h + h2/2; b2.castShadow=true; b2.receiveShadow=true; g.add(b2);
+    totalH = h + h2;
+    // upstairs windows
+    for(const sx of [-w*0.18,w*0.18]){
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.9,0.12), new THREE.MeshLambertMaterial({color:0xf2efe8}));
+      frame.position.set(sx,h+1.2,d*0.41+0.05); g.add(frame);
+      const glass=new THREE.Mesh(new THREE.BoxGeometry(0.82,0.72,0.14), new THREE.MeshLambertMaterial({color:0xaed8f2, emissive:0xfff2b0, emissiveIntensity:0.12}));
+      glass.position.set(sx,h+1.2,d*0.41+0.06); g.add(glass);
+    }
+    // balcony rail
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(w*0.55,0.12,0.12), new THREE.MeshLambertMaterial({color:0x7a5a3a}));
+    rail.position.set(0,h+0.25,d*0.42+0.35); g.add(rail);
+  }
   // urban flat roof + parapet
-  const roofSlab=new THREE.Mesh(new THREE.BoxGeometry(w+0.3,0.28,d+0.3), new THREE.MeshLambertMaterial({color:roof}));
-  roofSlab.position.y=h+0.14; roofSlab.castShadow=true; roofSlab.receiveShadow=true; g.add(roofSlab);
+  const roofW = stories>=2 ? w*0.82+0.3 : w+0.3;
+  const roofD = stories>=2 ? d*0.82+0.3 : d+0.3;
+  const roofSlab=new THREE.Mesh(new THREE.BoxGeometry(roofW,0.28,roofD), new THREE.MeshLambertMaterial({color:roof}));
+  roofSlab.position.y=totalH+0.14; roofSlab.castShadow=true; roofSlab.receiveShadow=true; g.add(roofSlab);
   const paraMat=new THREE.MeshLambertMaterial({color:accent});
   const ph=0.38, pt=0.18;
-  [[0,d/2+0.12,w+0.3,pt],[0,-(d/2+0.12),w+0.3,pt],[w/2+0.12,0,pt,d+0.3],[-(w/2+0.12),0,pt,d+0.3]].forEach(([px,pz,pw,pd])=>{
-    const p=new THREE.Mesh(new THREE.BoxGeometry(pw,ph,pd), paraMat); p.position.set(px,h+0.4,pz); g.add(p);
+  [[0,roofD/2+0.02,roofW,pt],[0,-(roofD/2+0.02),roofW,pt],[roofW/2+0.02,0,pt,roofD],[-(roofW/2+0.02),0,pt,roofD]].forEach(([px,pz,pw,pd])=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(pw,ph,pd), paraMat); p.position.set(px,totalH+0.4,pz); g.add(p);
   });
+  // chimney
+  let chimneyTop=null;
+  if(hasChimney){
+    const ch=new THREE.Mesh(new THREE.BoxGeometry(0.9,1.6,0.9), new THREE.MeshLambertMaterial({color:0x9a5a4a}));
+    ch.position.set(stories>=2 ? w*0.18 : w*0.25, totalH+0.95, -d*0.1); ch.castShadow=true; g.add(ch);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.18,1.2), new THREE.MeshLambertMaterial({color:0x6a3a2a}));
+    cap.position.set(ch.position.x,totalH+1.78,ch.position.z); g.add(cap);
+    chimneyTop = new THREE.Vector3(ch.position.x, totalH+1.9, ch.position.z);
+  }
   // door
   const dr=new THREE.Mesh(new THREE.BoxGeometry(1.3,2.0,0.16), new THREE.MeshLambertMaterial({color:door}));
   dr.position.set(0,1.0,d/2+0.06); g.add(dr);
@@ -1253,22 +1305,75 @@ function makeHouse(x,z,opts){
   const label = signText || `${name} HOUSE`;
   const signTex = makeLabel(label, {bg:'#fff8e8', fg:'#2b1d12', border:'#6a4a2a', font:'bold 28px "Baloo 2"', w:280}).tex;
   const signBoard=new THREE.Mesh(new THREE.BoxGeometry(3.8,0.9,0.12), new THREE.MeshLambertMaterial({color:0x6a4a2a}));
-  signBoard.position.set(0,2.95,d/2+0.12); g.add(signBoard);
+  signBoard.position.set(0,Math.min(totalH-0.3,2.95),d/2+0.12); g.add(signBoard);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,0.74), new THREE.MeshBasicMaterial({map:signTex, transparent:true}));
-  sign.position.set(0,2.95,d/2+0.2); g.add(sign);
+  sign.position.set(0,signBoard.position.y,d/2+0.2); g.add(sign);
 
   // wish bubble
   const wishSprite = makeSpriteLabel(wish, {bg:'#f3fbff', fg:'#1f4f7a', border:'#3b87c8', icon:'??', font:'bold 28px "Baloo 2"', w:320, sub:'WISH', subFont:'bold 18px "Baloo 2"', subFg:'#3b87c8'}, 0.018);
-  wishSprite.position.set(0, h+3.8, 0);
+  wishSprite.position.set(0, totalH+3.2, 0);
   g.add(wishSprite);
+
+  // compound gate / fence
+  if(hasGate){
+    const fenceMat=new THREE.MeshLambertMaterial({color:0x8a7a66});
+    const gateZ = d/2 + 4.2;
+    const gateW = w/2 + 2.4;
+    for(const sx of [-gateW, gateW]){
+      const post=new THREE.Mesh(new THREE.BoxGeometry(0.35,1.8,0.35), fenceMat); post.position.set(sx,0.9,gateZ); post.castShadow=true; g.add(post);
+      const capP=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.18,0.5), new THREE.MeshLambertMaterial({color:0x6a5a4a})); capP.position.set(sx,1.85,gateZ); g.add(capP);
+    }
+    for(let i=0;i<5;i++){
+      const bx=-gateW+0.6+i*((gateW*2-1.2)/4);
+      if(Math.abs(bx) < 1.0) continue; // opening
+      const bar=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.2,0.18), fenceMat); bar.position.set(bx,0.6,gateZ); g.add(bar);
+    }
+    const gateSignTex = makeLabel('GATE',{bg:'#fff3d6',fg:'#5a3a1e',border:'#7a4a1e',font:'bold 20px "Baloo 2"',w:120}).tex;
+    const gs=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.5), new THREE.MeshBasicMaterial({map:gateSignTex,transparent:true}));
+    gs.position.set(gateW-0.8,1.4,gateZ+0.2); g.add(gs);
+    // side walls
+    for(const sx of [-gateW, gateW]){
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(0.25,1.1,3.8), fenceMat); wall.position.set(sx,0.55,gateZ-2.0); wall.castShadow=true; wall.receiveShadow=true; g.add(wall);
+    }
+  }
+
+  // indoor Christmas tree visible near doorway (safe delivery target)
+  const indoorTree = new THREE.Group();
+  const tTrunk=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.2,0.8,7), new THREE.MeshLambertMaterial({color:0x7a4a2a}));
+  tTrunk.position.y=0.4; indoorTree.add(tTrunk);
+  for(let i=0;i<3;i++){
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(0.75-i*0.16,0.8,8), new THREE.MeshLambertMaterial({color:i%2?0x2f8a3a:0x3aa34a}));
+    cone.position.y=0.95+i*0.45; cone.castShadow=true; indoorTree.add(cone);
+  }
+  const star=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8), new THREE.MeshStandardMaterial({color:0xffe06a, emissive:0xffd24a, emissiveIntensity:1.2}));
+  star.position.y=2.25; indoorTree.add(star);
+  // place just inside the front doorway
+  indoorTree.position.set(0,0,d/2-0.6);
+  g.add(indoorTree);
+  // warm interior rug
+  const rug=new THREE.Mesh(new THREE.CircleGeometry(1.0,18), new THREE.MeshStandardMaterial({color:0xc4452f,roughness:1}));
+  rug.rotation.x=-Math.PI/2; rug.position.set(0,0.03,d/2-0.2); g.add(rug);
 
   g.position.set(x,0,z); g.rotation.y=rot;
   scene.add(g);
   addCollider(x,z,w/2+0.4, d/2+0.4);
+  // gate posts colliders (leave center opening)
+  if(hasGate){
+    const gateZ = d/2 + 4.2;
+    const gateW = w/2 + 2.4;
+    const lPost = new THREE.Vector3(-gateW,0,gateZ).applyAxisAngle(new THREE.Vector3(0,1,0),rot).add(g.position);
+    const rPost = new THREE.Vector3(gateW,0,gateZ).applyAxisAngle(new THREE.Vector3(0,1,0),rot).add(g.position);
+    addCollider(lPost.x,lPost.z,0.5,0.5); addCollider(rPost.x,rPost.z,0.5,0.5);
+    const lWall = new THREE.Vector3(-gateW,0,gateZ-2.0).applyAxisAngle(new THREE.Vector3(0,1,0),rot).add(g.position);
+    const rWall = new THREE.Vector3(gateW,0,gateZ-2.0).applyAxisAngle(new THREE.Vector3(0,1,0),rot).add(g.position);
+    addCollider(lWall.x,lWall.z,0.35,2.0); addCollider(rWall.x,rWall.z,0.35,2.0);
+  }
 
   // delivery anchor in front of door (world space)
   const front = new THREE.Vector3(0,0,d/2+2.4).applyAxisAngle(new THREE.Vector3(0,1,0), rot).add(g.position);
-  return {name, wish, group:g, anchor:front, w,d,h, delivered:false, wishSprite, roofMesh:roofSlab};
+  const inside = new THREE.Vector3(0,0,d/2-0.6).applyAxisAngle(new THREE.Vector3(0,1,0), rot).add(g.position);
+  const chimneyWorld = chimneyTop ? chimneyTop.clone().applyAxisAngle(new THREE.Vector3(0,1,0), rot).add(g.position) : null;
+  return {name, wish, group:g, anchor:front, insideAnchor:inside, chimneyWorld, w,d,h:totalH, stories, hasGate, hasChimney, delivered:false, wishSprite, roofMesh:roofSlab, indoorTree, deliveredGift:null};
 }
 
 function makeKiosk(x,z,opts={}){
@@ -1546,12 +1651,12 @@ function makeLightPole(x,z){
 }
 // ---------- PLACE NEIGHBOURHOOD ----------
 const houseDefs = [
-  {name:'Ama',   x:-52, z:-20, rot: Math.PI/2,  body:'#e8c77a', roof:'#8a7a6a', accent:'#2f7a4a', wish:'Jollof Rice', signText:'AMA HOUSE'},
-  {name:'Kojo',  x:-34, z: 38, rot: Math.PI,    body:'#f0a86a', roof:'#7a6a5a', accent:'#b04a2f', wish:'New Football', signText:'KOJO HOUSE'},
-  {name:'Yaw',   x: 18, z: 38, rot: Math.PI,    body:'#d9e8a2', roof:'#6f7a5a', accent:'#2f7a4a', wish:'Story Book', signText:'YAW HOUSE'},
-  {name:'Esi',   x: 54, z: 24, rot:-Math.PI/2,  body:'#f2c9d8', roof:'#8a6a7a', accent:'#4a7a3a', wish:'Doll', signText:'ESI HOUSE'},
-  {name:'Kofi',  x: 54, z:-38, rot:-Math.PI/2,  body:'#cfe3f5', roof:'#6a7a8a', accent:'#c26b2d', wish:'Toy Car', signText:'KOFI HOUSE'},
-  {name:'Afia',  x:-20, z:-42, rot: 0,          body:'#f3deb2', roof:'#7a8a5a', accent:'#b04a2f', wish:'Kente Dress', signText:'AFIA HOUSE'},
+  {name:'Ama',   x:-52, z:-20, rot: Math.PI/2,  body:'#e8c77a', roof:'#8a7a6a', accent:'#2f7a4a', wish:'Jollof Rice', signText:'AMA HOUSE', stories:1, hasGate:false, hasChimney:true,  yardTrees:1},
+  {name:'Kojo',  x:-34, z: 38, rot: Math.PI,    body:'#f0a86a', roof:'#7a6a5a', accent:'#b04a2f', wish:'New Football', signText:'KOJO HOUSE', stories:2, hasGate:true,  hasChimney:true,  yardTrees:1},
+  {name:'Yaw',   x: 18, z: 38, rot: Math.PI,    body:'#d9e8a2', roof:'#6f7a5a', accent:'#2f7a4a', wish:'Story Book', signText:'YAW HOUSE', stories:1, hasGate:true,  hasChimney:true,  yardTrees:2},
+  {name:'Esi',   x: 54, z: 24, rot:-Math.PI/2,  body:'#f2c9d8', roof:'#8a6a7a', accent:'#4a7a3a', wish:'Doll', signText:'ESI HOUSE', stories:2, hasGate:false, hasChimney:true,  yardTrees:1},
+  {name:'Kofi',  x: 54, z:-38, rot:-Math.PI/2,  body:'#cfe3f5', roof:'#6a7a8a', accent:'#c26b2d', wish:'Toy Car', signText:'KOFI HOUSE', stories:1, hasGate:true,  hasChimney:false, yardTrees:1},
+  {name:'Afia',  x:-20, z:-42, rot: 0,          body:'#f3deb2', roof:'#7a8a5a', accent:'#b04a2f', wish:'Kente Dress', signText:'AFIA HOUSE', stories:2, hasGate:true,  hasChimney:true,  yardTrees:2},
 ];
 const houses = houseDefs.map(d=>makeHouse(d.x,d.z,d));
 
@@ -1783,6 +1888,11 @@ function makeGift(def, x, z){
 const giftSpawns = [
   {x:-18,z:-18},{x:20,z:-15},{x:-20,z:18},{x:22,z:18},{x:0,z:-28},{x:0,z:28},{x:-40,z:0},{x:40,z:0}
 ];
+
+function levelTitle(n){
+  const names = {1:'Easy Street',2:'Small Traffic',3:'Busy Road',4:'School Zone',5:'Market Area',6:'Night Run',7:'Final Rush'};
+  return names[n] || 'Delivery Run';
+}
 function giftCountForLevel(l){
   if(l===1) return 3;
   if(l===2) return 4;
@@ -1833,10 +1943,10 @@ function spawnGifts(){
   gifts.length=0;
   const count = Math.min(houseDefs.length, giftCountForLevel(level));
   totalDeliveriesThisLevel = count;
-  const shuffled = [...houseDefs].sort(()=>Math.random()-0.5).slice(0,count);
+  const shuffled = [...houseDefs].sort(()=>srRandom()-0.5).slice(0,count);
   // level 1: keep spawns close and central
   const spotsSrc = level===1 ? [{x:-14,z:-8},{x:14,z:-10},{x:0,z:18},{x:-10,z:16},{x:12,z:14}] : giftSpawns;
-  const spots = [...spotsSrc].sort(()=>Math.random()-0.5);
+  const spots = [...spotsSrc].sort(()=>srRandom()-0.5);
   const used=[];
   shuffled.forEach((def,i)=>{
     const sp=spots[i%spots.length];
@@ -1847,8 +1957,109 @@ function spawnGifts(){
   });
 }
 
-// ---------- OBSTACLES ----------
+// ---------- OBSTACLES / CATCHER ----------
 const dogs = [];
+const catcher = { active:false, group:null, pos:new THREE.Vector3(), vel:new THREE.Vector3(), cooldown:0, stun:0, home:new THREE.Vector3(18,-18,0) };
+let deliveryAnim = null; // {house, mode, t, dur, phase, giftMesh}
+
+function makeCatcher(){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.2,0.7), new THREE.MeshStandardMaterial({color:0x3a5a3a, roughness:1}));
+  body.position.y=1.1; body.castShadow=true; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.38,10,10), new THREE.MeshStandardMaterial({color:0xcaa07a, roughness:1}));
+  head.position.y=1.95; head.castShadow=true; g.add(head);
+  const hat=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.7,8), new THREE.MeshStandardMaterial({color:0x8a2a2a, roughness:1}));
+  hat.position.y=2.45; hat.rotation.z=-0.15; g.add(hat);
+  const eye1=new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6), new THREE.MeshBasicMaterial({color:0x111}));
+  eye1.position.set(0.12,2.0,0.33); g.add(eye1);
+  const eye2=eye1.clone(); eye2.position.x=-0.12; g.add(eye2);
+  const bag=new THREE.Mesh(new THREE.SphereGeometry(0.35,8,8), new THREE.MeshStandardMaterial({color:0x6a4a2a, roughness:1}));
+  bag.position.set(-0.7,1.0,0); bag.castShadow=true; g.add(bag);
+  for(const [lx,lz] of [[0.25,0.15],[0.25,-0.15],[-0.25,0.15],[-0.25,-0.15]]){
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.8,0.18), new THREE.MeshStandardMaterial({color:0x2f2f2f}));
+    leg.position.set(lx,0.4,lz); g.add(leg);
+  }
+  const label = makeSpriteLabel("CATCHER!", {bg:'#ffe7d6',fg:'#8a2e1f',border:'#8a2e1f',font:'bold 20px "Baloo 2"',w:140}, 0.012);
+  label.position.y=2.9; g.add(label);
+  g.visible=false; scene.add(g); return g;
+}
+function setupCatcher(){
+  if(!catcher.group) catcher.group = makeCatcher();
+  catcher.active = !!(CONFIG.catcher.enabledFromLevel && level >= CONFIG.catcher.enabledFromLevel && gameMode === 'playing');
+  catcher.cooldown = 0; catcher.stun = 0;
+  catcher.pos.set(18,0, level%2? -18:18); catcher.home.copy(catcher.pos);
+  catcher.group.position.copy(catcher.pos);
+  catcher.group.visible = catcher.active;
+}
+function updateCatcher(dt){
+  if(!catcher.active || !catcher.group) return;
+  if(catcher.cooldown>0) catcher.cooldown -= dt;
+  if(catcher.stun>0){ catcher.stun -= dt; return; }
+  const toP = new THREE.Vector3().subVectors(player.pos, catcher.pos); toP.y=0;
+  const d = toP.length();
+  const chase = d < CONFIG.catcher.chaseRadius && (gameMode==='playing' || gameMode==='freeride');
+  let dir;
+  if(chase && d>0.001){ dir = toP.normalize(); }
+  else {
+    // wander around home
+    const toHome = new THREE.Vector3().subVectors(catcher.home, catcher.pos); toHome.y=0;
+    if(toHome.length() > 6) dir = toHome.normalize();
+    else { const a = performance.now()*0.0006 + catcher.home.x; dir = new THREE.Vector3(Math.cos(a),0,Math.sin(a)); }
+  }
+  const speed = CONFIG.catcher.speed * (chase ? 1 : 0.45);
+  catcher.pos.x += dir.x * speed * dt;
+  catcher.pos.z += dir.z * speed * dt;
+  catcher.pos.x = clamp(catcher.pos.x, WORLD.minX+4, WORLD.maxX-4);
+  catcher.pos.z = clamp(catcher.pos.z, WORLD.minZ+4, WORLD.maxZ-4);
+  catcher.group.position.copy(catcher.pos);
+  catcher.group.rotation.y = Math.atan2(dir.x, dir.z);
+  // bob
+  catcher.group.children[0].position.y = 1.1 + Math.sin(performance.now()*0.01)*0.03;
+  if(chase && d < CONFIG.catcher.catchRadius && catcher.cooldown<=0 && player.invuln<=0){
+    catcher.cooldown = CONFIG.catcher.cooldown;
+    catcher.stun = 0.8;
+    player.invuln = 1.2;
+    player.slow = 1.2;
+    player.speed *= 0.25;
+    if(gameMode==='playing'){
+      timeLeft = Math.max(0, timeLeft - CONFIG.catcher.penaltyTime);
+      score = Math.max(0, score - CONFIG.catcher.penaltyScore);
+      combo = 1; comboTimer = 0;
+    }
+    if(player.carrying) { dropCarriedGift(); sfxDrop(); }
+    sfxBump(); sfxWrong();
+    shake = Math.max(shake, 0.35);
+    showMsg("Catcher got you! Drop gift and run!", 1600);
+    updateHUD(); updateQuest();
+    if(gameMode==='playing' && timeLeft <= 0) endGame(false);
+  }
+}
+
+function updateHouseDeliveryFx(dt){
+  // animate gift placement / Santa quick indoor delivery
+  if(!deliveryAnim) return;
+  deliveryAnim.t += dt;
+  const p = Math.min(1, deliveryAnim.t / deliveryAnim.dur);
+  if(deliveryAnim.giftMesh){
+    const a = deliveryAnim.startPos, b = deliveryAnim.endPos;
+    deliveryAnim.giftMesh.position.lerpVectors(a,b, p);
+    deliveryAnim.giftMesh.position.y += Math.sin(p*Math.PI) * 1.2;
+    deliveryAnim.giftMesh.rotation.y += dt*3;
+  }
+  if(p >= 1){
+    // place gift visibly at tree
+    if(deliveryAnim.giftMesh && deliveryAnim.house){
+      deliveryAnim.giftMesh.position.copy(deliveryAnim.endPos);
+      deliveryAnim.giftMesh.rotation.set(0,0,0);
+      deliveryAnim.giftMesh.scale.setScalar(0.75);
+      deliveryAnim.house.deliveredGift = deliveryAnim.giftMesh;
+    }
+    const cb = deliveryAnim.onDone;
+    deliveryAnim = null;
+    if(cb) cb();
+  }
+}
+
 function makeDog(x,z,axis='x',range=10,speed=4){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.7,0.6), new THREE.MeshStandardMaterial({color:0xb07a4a,roughness:1}));
@@ -1910,18 +2121,22 @@ function setupSlicks(){
 const potholes=[];
 function makePothole(x,z,r=1.4){
   const group=[];
-  const ringR = r*1.15;
-  // warning ring (light gravel/sand rim) for visibility on asphalt
-  const rim=new THREE.Mesh(new THREE.RingGeometry(r*0.82, ringR, 24), new THREE.MeshStandardMaterial({color:0xc9b28a,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-  rim.rotation.x=-Math.PI/2; rim.position.set(x,0.048,z); rim.receiveShadow=true; scene.add(rim); group.push(rim);
-  // broken edge
-  const lip=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.92,0.12,18,1,true), new THREE.MeshStandardMaterial({color:0x8a7a66,roughness:1,side:THREE.DoubleSide}));
-  lip.position.set(x,0.03,z); scene.add(lip); group.push(lip);
-  // dark pit
-  const pit=new THREE.Mesh(new THREE.CylinderGeometry(r*0.88,r*0.72,0.28,18), new THREE.MeshStandardMaterial({color:0x2a2522,roughness:1}));
-  pit.position.set(x,-0.06,z); pit.receiveShadow=true; scene.add(pit); group.push(pit);
-  const inner=new THREE.Mesh(new THREE.CylinderGeometry(r*0.55,r*0.45,0.32,16), new THREE.MeshStandardMaterial({color:0x1a1715,roughness:1}));
-  inner.position.set(x,-0.1,z); scene.add(inner); group.push(inner);
+  // visible hazard marking on top of road (avoid below-ground geometry that gets hidden by pavement)
+  const danger=new THREE.Mesh(new THREE.RingGeometry(r*0.95, r*1.35, 28), new THREE.MeshBasicMaterial({color:0xffb02e, transparent:true, opacity:0.9}));
+  danger.rotation.x=-Math.PI/2; danger.position.set(x,0.055,z); scene.add(danger); group.push(danger);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(r*0.72, r*1.0, 28), new THREE.MeshStandardMaterial({color:0xd8c39a,roughness:1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  rim.rotation.x=-Math.PI/2; rim.position.set(x,0.054,z); rim.receiveShadow=true; scene.add(rim); group.push(rim);
+  // dark pit surface (on road, not below ground)
+  const pit=new THREE.Mesh(new THREE.CircleGeometry(r*0.78, 24), new THREE.MeshStandardMaterial({color:0x2b2522,roughness:1,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  pit.rotation.x=-Math.PI/2; pit.position.set(x,0.052,z); pit.receiveShadow=true; scene.add(pit); group.push(pit);
+  const inner=new THREE.Mesh(new THREE.CircleGeometry(r*0.45, 20), new THREE.MeshStandardMaterial({color:0x141210,roughness:1,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  inner.rotation.x=-Math.PI/2; inner.position.set(x,0.053,z); scene.add(inner); group.push(inner);
+  // cracks
+  for(let i=0;i<3;i++){
+    const crack=new THREE.Mesh(new THREE.PlaneGeometry(r*1.6, 0.12), new THREE.MeshBasicMaterial({color:0x6f6258, transparent:true, opacity:0.8}));
+    crack.rotation.x=-Math.PI/2; crack.rotation.z = (i*Math.PI/3);
+    crack.position.set(x,0.056,z); scene.add(crack); group.push(crack);
+  }
   // warning cone/stick
   const cone=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.9,8), new THREE.MeshStandardMaterial({color:0xff8a1c,roughness:.8}));
   cone.position.set(x + r*0.9,0.45,z - r*0.2); cone.castShadow=true; scene.add(cone); group.push(cone);
@@ -1998,6 +2213,48 @@ addDropRings();
 
 // ---------- PARTICLES ----------
 const particles=[];
+// Snow
+let snowSystem=null, snowVel=null;
+function initSnow(){
+  if(snowSystem){ scene.remove(snowSystem); snowSystem.geometry?.dispose?.(); snowSystem.material?.dispose?.(); snowSystem=null; snowVel=null; }
+  if(!CONFIG.snow.enabled) return;
+  const count = isTouchDevice ? CONFIG.snow.countMobile : CONFIG.snow.countDesktop;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count*3);
+  snowVel = new Float32Array(count);
+  for(let i=0;i<count;i++){
+    pos[i*3]=(Math.random()-0.5)*CONFIG.snow.area;
+    pos[i*3+1]=CONFIG.snow.yMin + Math.random()*(CONFIG.snow.yMax-CONFIG.snow.yMin);
+    pos[i*3+2]=(Math.random()-0.5)*CONFIG.snow.area;
+    snowVel[i]=CONFIG.snow.speedMin + Math.random()*(CONFIG.snow.speedMax-CONFIG.snow.speedMin);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({color:0xffffff, size:CONFIG.snow.size, transparent:true, opacity:0.85, depthWrite:false});
+  snowSystem = new THREE.Points(geo,mat);
+  snowSystem.frustumCulled=false;
+  scene.add(snowSystem);
+}
+function updateSnow(dt){
+  if(!snowSystem || !snowSystem.geometry) return;
+  if(save.settings && save.settings.reduceMotion) return;
+  const pos = snowSystem.geometry.attributes.position.array;
+  const t = performance.now()*0.001;
+  const half = CONFIG.snow.area/2;
+  for(let i=0;i<snowVel.length;i++){
+    const ix=i*3;
+    pos[ix+1] -= snowVel[i]*dt;
+    pos[ix] += Math.sin(t + i*0.1)*CONFIG.snow.drift*dt;
+    pos[ix+2] += Math.cos(t*0.8 + i*0.13)*CONFIG.snow.drift*dt*0.6;
+    const px = player.pos.x, pz = player.pos.z;
+    if(pos[ix] < px-half) pos[ix]+=CONFIG.snow.area;
+    if(pos[ix] > px+half) pos[ix]-=CONFIG.snow.area;
+    if(pos[ix+2] < pz-half) pos[ix+2]+=CONFIG.snow.area;
+    if(pos[ix+2] > pz+half) pos[ix+2]-=CONFIG.snow.area;
+    if(pos[ix+1] < CONFIG.snow.yMin){ pos[ix+1]=CONFIG.snow.yMax; pos[ix]=px+(Math.random()-0.5)*CONFIG.snow.area; pos[ix+2]=pz+(Math.random()-0.5)*CONFIG.snow.area; }
+  }
+  snowSystem.geometry.attributes.position.needsUpdate=true;
+}
+initSnow();
 function spawnBurst(pos,color,count=12,spread=2.2,up=2.5){
   for(let i=0;i<count;i++){
     const m=new THREE.Mesh(new THREE.SphereGeometry(rand(0.12,0.25),6,6), new THREE.MeshBasicMaterial({color,transparent:true,opacity:1}));
@@ -2081,14 +2338,18 @@ function resetPlayerPose(){
 }
 
 function clearLevelEntities(){
-  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; });
-  gifts.forEach(g=>{ if(g._beam){ scene.remove(g._beam); disposeObject(g._beam);} scene.remove(g.group); disposeObject(g.group); }); gifts.length=0;
+  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; if(h.deliveredGift){ scene.remove(h.deliveredGift); disposeObject(h.deliveredGift); h.deliveredGift=null; } });
+  const deliveredGiftGroups = new Set(houses.map(h=>h.deliveredGift).filter(Boolean));
+  gifts.forEach(g=>{ if(g._beam){ scene.remove(g._beam); disposeObject(g._beam);} if(!deliveredGiftGroups.has(g.group)){ scene.remove(g.group); disposeObject(g.group); } }); gifts.length=0;
   dogs.forEach(d=>{ scene.remove(d.group); disposeObject(d.group); }); dogs.length=0;
   slicks.forEach(o=>{ scene.remove(o.group); disposeObject(o.group); }); slicks.length=0;
   potholes.forEach(p=>p.meshes.forEach(m=>{ scene.remove(m); disposeObject(m); })); potholes.length=0;
   hazes.forEach(h=>{ scene.remove(h.group); disposeObject(h.group); }); hazes.length=0;
   powerups.forEach(p=>{ scene.remove(p.group); disposeObject(p.group); }); powerups.length=0;
   clearStreetCoins();
+  if(catcher.group) catcher.group.visible=false; catcher.active=false; catcher.cooldown=0; catcher.stun=0;
+  if(deliveryAnim && deliveryAnim.giftMesh){ /* leave mesh cleanup to gifts/houses */ }
+  deliveryAnim=null;
 }
 
 function setupTutorial(){
@@ -2105,7 +2366,7 @@ function setupTutorial(){
   score = 0; combo = 1; comboTimer = 0; shake = 0;
   resetPlayerPose();
   clearLevelEntities();
-  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; });
+  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; if(h._beam) h._beam.visible=false; if(h.deliveredGift){ scene.remove(h.deliveredGift); disposeObject(h.deliveredGift); h.deliveredGift=null; } });
   // no hazards/powerups in tutorial
   dogs.forEach(d=>{scene.remove(d.group); disposeObject(d.group);}); dogs.length=0;
   slicks.forEach(o=>{scene.remove(o.group); disposeObject(o.group);}); slicks.length=0;
@@ -2162,26 +2423,34 @@ function finishTutorial(){
 
 function setupLevel(fresh=false){
   resetRuntimeState();
-  spawnStreetCoins();
-  const times = {1: 170, 2: 130, 3: 115, 4: 120, 5: 110, 6: 100, 7: 95};
-  timeLeft = (times[level] || Math.max(70, 105 - (level-1)*5)) + (save.settings.assist ? 25 : 0);
-  deliveredCount = 0; combo = 1; comboTimer = 0;
-  player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
-  playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
-  carriedVisual.visible = false;
-  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0; });
+  const times = CONFIG.level.times || {1:170,2:130,3:115,4:120,5:110,6:100,7:95};
+  timeLeft = (times[level] || Math.max(70, 105 - (level-1)*5)) + (save.settings && save.settings.assist ? 25 : 0);
+  deliveredCount = 0; combo = 1; bestCombo = 1; comboTimer = 0; score = 0;
+  totalDeliveriesThisLevel = giftCountForLevel(level);
+  resetPlayerPose();
+  clearLevelEntities();
+  houses.forEach(h=>{ h.delivered=false; h.wishSprite.material.opacity=1; h.ring.material.opacity=0.15; if(h._beam) h._beam.visible=false; if(h.deliveredGift){ scene.remove(h.deliveredGift); disposeObject(h.deliveredGift); h.deliveredGift=null; } });
   spawnGifts();
   setupDogs();
   setupSlicks();
   setupPotholes();
   setupHazes();
   setupPowerups();
-  updateHUD();
-  updateQuest();
-  const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Market Breather", "Trotro Traffic", "Harmattan Hustle", "Christmas Eve Rush"];
-  const lname = names[level] || `Level ${level}`;
-  const tip = level===1 ? "Easy round: learn to ride and deliver." : (level===2 ? "Watch for potholes!" : (level===3 ? "Stray dogs on the road!" : "Go!"));
-  showMsg(`${fresh? '':'Next! '}Level ${level}: ${lname} - ${tip}`, 2600);
+  spawnStreetCoins();
+  setupCatcher();
+  updateHUD(); updateQuest();
+  showMsg(`Level ${level}: ${levelTitle(level)}`, 1800);
+  if(level===1){
+    setTimeout(()=>{
+      const g=nearestActiveGift();
+      if(g && !player.carrying && g.pos.distanceTo(player.pos) < 18){
+        player.carrying=g; g.active=false; g.group.visible=false; carriedVisual.visible=true;
+        const c=giftColors[g.wish]||'#ff6b6b'; carriedVisual.children.forEach((m,i)=>{ if(m.material && m.material.color && i<2) m.material.color.set(c); });
+        showMsg(`Auto-picked ${g.name}'s gift (Level 1). Deliver it!`, 1700);
+        updateHUD(); updateQuest();
+      }
+    }, 900);
+  }
 }
 
 function nextLevel(){
@@ -2249,7 +2518,7 @@ function resetRuntimeState(){
   // full reset for safe transitions/restarts
   clearScheduled();
   clearKeys();
-  combo=1; comboTimer=0; shake=0; deliveredCount=0;
+  combo=1; bestCombo=1; comboTimer=0; shake=0; deliveredCount=0;
   player.carrying=null; carriedVisual.visible=false;
   player.boost=0; player.slow=0; player.invuln=0; player.speed=0;
   loop._tickBucket = 11;
@@ -2404,6 +2673,7 @@ settingsBtn.addEventListener('click', ()=>{ updateMenuUI(); hideMenuScreens(); s
 friendsBtn.addEventListener('click', ()=>{
   hideMenuScreens(); startOverlay.style.display='none';
   multiplayerOverlay.style.display='flex';
+  initOnlineUI();
 });
 
 document.getElementById('howToBackBtn').addEventListener('click', showMainMenu);
@@ -2464,6 +2734,127 @@ function startLocalVersus(levelNum=1){
   hideMenuScreens(); startOverlay.style.display='none';
   showMsg('Player 1: get ready!', 1400);
   startGameAtLevel(levelNum);
+}
+
+// ---------- ONLINE MULTIPLAYER (Socket.IO) ----------
+const online = { enabled:false, connected:false, socket:null, room:null, playerId:null, name:'', ready:false, lastSend:0, remotePlayers:new Map() };
+window._online = {
+  get enabled(){ return online.enabled && online.connected && online.room; },
+  sendDeliver(gift){
+    if(!online.socket || !online.room) return;
+    online.socket.emit('game:deliver', { giftId: gift?.name + ':' + gift?.wish, houseId: gift?.name });
+  }
+};
+
+function mpSetStatus(msg){ const el=document.getElementById('mpStatus'); if(el) el.textContent=msg; }
+function mpRenderPlayers(){
+  const el=document.getElementById('mpPlayers'); if(!el) return;
+  if(!online.room){ el.textContent=''; return; }
+  const r=online.room;
+  el.innerHTML = `Room <b>${r.code}</b> ? ${r.players.length}/${r.maxPlayers} players ? ${r.state}` +
+    '<br>' + r.players.map(p=>`${p.id===r.hostId?'?? ':''}${p.name}${p.id===online.playerId?' (you)':''}${p.ready?' ?':''} ? ${p.deliveries||0} deliveries`).join('<br>');
+  const startBtn=document.getElementById('mpStartBtn'); if(startBtn) startBtn.disabled = !(online.room && online.playerId===online.room.hostId);
+}
+function ensureSocket(){
+  if(online.socket && online.connected) return Promise.resolve(online.socket);
+  if(typeof io === 'undefined'){
+    mpSetStatus('Online server unavailable (Socket.IO not loaded). Local mode still works.');
+    return Promise.reject(new Error('no socket.io'));
+  }
+  return new Promise((resolve,reject)=>{
+    try{
+      const s = io(CONFIG.multiplayer.serverUrl, { transports:['websocket','polling'], timeout: CONFIG.multiplayer.connectTimeoutMs, auth:{ playerId: online.playerId || localStorage.getItem('sr_pid') || ('p_'+Math.random().toString(36).slice(2,10)), name: online.name || 'Player' } });
+      online.socket=s;
+      let done=false;
+      const timer=setTimeout(()=>{ if(done) return; done=true; try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Use local pass-the-keyboard.'); reject(new Error('timeout')); }, CONFIG.multiplayer.connectTimeoutMs);
+      s.on('connect', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=true; online.enabled=true; online.playerId = s.auth?.playerId || online.playerId; try{ localStorage.setItem('sr_pid', online.playerId); localStorage.setItem('sr_name', online.name);}catch(e){} mpSetStatus('Connected to server. Create or join a room.'); hookSocket(s); resolve(s); });
+      s.on('connect_error', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=false; mpSetStatus('Server unreachable. Local fallback available.'); reject(new Error('connect_error')); });
+    }catch(e){ mpSetStatus('Server unavailable. Local fallback available.'); reject(e); }
+  });
+}
+function hookSocket(s){
+  s.on('room:joined', ({room, playerId})=>{ online.room=room; if(playerId) online.playerId=playerId; mpSetStatus(`Joined room ${room.code}.`); mpRenderPlayers(); });
+  s.on('room:update', (room)=>{ online.room=room; mpRenderPlayers();
+    // hide remotes no longer present
+    if(room && room.players){
+      const ids=new Set(room.players.map(p=>p.id));
+      for(const [id,rp] of online.remotePlayers){ if(!ids.has(id)){ rp.group.visible=false; } }
+    }
+  });
+  s.on('room:error', ({message})=>{ mpSetStatus(message||'Room error'); });
+  s.on('room:start', ({room})=>{
+    online.room=room; mpRenderPlayers(); hideMenuScreens(); startOverlay.style.display='none'; multiplayerOverlay.style.display='none';
+    window._localVersus.active=false; // online takes over
+    level = room.level || 1;
+    setSeededRandom(room.seed || null);
+    startGameAtLevel(level);
+    showMsg(`Online room ${room.code} started!`, 1600);
+  });
+  s.on('player:state', (st)=>{
+    if(!st || st.id===online.playerId) return;
+    let rp = online.remotePlayers.get(st.id);
+    if(!rp){
+      const g=new THREE.Group();
+      const body=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.4,2.2), new THREE.MeshStandardMaterial({color:0x4aa3ff, roughness:.8}));
+      body.position.y=1.0; g.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,10,10), new THREE.MeshStandardMaterial({color:0xffd7b0}));
+      head.position.y=2.0; g.add(head);
+      const label = makeSpriteLabel(st.name||'Friend', {bg:'#eef7ff',fg:'#1f4f7a',border:'#3b87c8',font:'bold 22px "Baloo 2"',w:180}, 0.012);
+      label.position.y=2.9; g.add(label);
+      scene.add(g); rp={group:g, label, target:new THREE.Vector3(st.x||0,0,st.z||0), dir:st.dir||0}; online.remotePlayers.set(st.id,rp);
+    }
+    rp.target.set(st.x||0,0,st.z||0); rp.dir=st.dir||0; rp.group.visible=true;
+  });
+  s.on('game:deliver', ({playerId, giftId, houseId, score:sc, deliveries})=>{
+    // mark house delivered visually if another player delivered it
+    const h = houses.find(x=>x.name===houseId);
+    if(h && !h.delivered){ h.delivered=true; h.wishSprite.material.opacity=0.35; h.ring.material.opacity=0.9; showMsg(`${playerId===online.playerId?'You': 'A friend'} delivered to ${houseId}!`, 1200); }
+    if(playerId!==online.playerId && online.room){ const p=online.room.players.find(x=>x.id===playerId); if(p){ p.score=sc; p.deliveries=deliveries; } mpRenderPlayers(); }
+  });
+  s.on('room:results', ({room})=>{
+    online.room=room; mpRenderPlayers();
+    showMsg('Race finished! Check results in room panel.', 2000);
+  });
+  s.on('disconnect', ()=>{ online.connected=false; mpSetStatus('Disconnected. Local fallback available.'); });
+}
+
+function initOnlineUI(){
+  const nameEl=document.getElementById('mpName'); const codeEl=document.getElementById('mpCode');
+  try{ nameEl.value = localStorage.getItem('sr_name') || nameEl.value || ''; }catch(e){}
+  const getName=()=> (nameEl.value||'Player').trim().slice(0,18) || 'Player';
+  const getCode=()=> (codeEl.value||'').trim().toUpperCase().slice(0,8);
+  document.getElementById('mpCreateBtn').onclick = async ()=>{
+    online.name=getName(); try{localStorage.setItem('sr_name',online.name);}catch(e){}
+    try{ const s=await ensureSocket(); s.emit('room:create',{name:online.name, level: level||1}); mpSetStatus('Creating room...'); }catch(e){}
+  };
+  document.getElementById('mpJoinBtn').onclick = async ()=>{
+    online.name=getName(); const code=getCode(); if(!code){ mpSetStatus('Enter a room code.'); return; }
+    try{localStorage.setItem('sr_name',online.name);}catch(e){}
+    try{ const s=await ensureSocket(); s.emit('room:join',{code,name:online.name}); mpSetStatus('Joining room...'); }catch(e){}
+  };
+  document.getElementById('mpReadyBtn').onclick = async ()=>{
+    if(!online.socket || !online.connected){ mpSetStatus('Connect first.'); return; }
+    online.ready=!online.ready; online.socket.emit('room:ready',{ready:online.ready});
+    document.getElementById('mpReadyBtn').textContent = online.ready ? 'Unready' : 'Ready';
+  };
+  document.getElementById('mpStartBtn').onclick = async ()=>{
+    if(!online.socket || !online.connected){ mpSetStatus('Connect first.'); return; }
+    online.socket.emit('room:start',{});
+  };
+  mpSetStatus('Ready. Create or join a room (server needed), or use local mode.');
+  mpRenderPlayers();
+}
+
+function updateOnline(dt){
+  // send local state
+  if(online.socket && online.connected && online.room && online.room.state==='playing' && simRunning){
+    const t=performance.now(); if(t-online.lastSend>100){ online.lastSend=t; online.socket.emit('player:state',{x:player.pos.x,y:0,z:player.pos.z,dir:player.dir,score,name:online.name||'Player'}); }
+  }
+  // lerp remotes
+  for(const [id,rp] of online.remotePlayers){
+    rp.group.position.lerp(rp.target, Math.min(1, dt*8));
+    rp.group.rotation.y = rp.dir||0;
+  }
 }
 document.getElementById('localVersusBtn').addEventListener('click', ()=>{ startLocalVersus(1); });
 restartBtn.addEventListener('pointerdown', ensureAudio);
@@ -2664,35 +3055,66 @@ function tryPickup(){
   }
 }
 
+function placeGiftAtTree(house, gift){
+  if(!gift || !gift.group) return null;
+  const g = gift.group;
+  // detach gift group from world and attach to house-local placement
+  gift.active = false;
+  g.visible = true;
+  // convert tree world anchor
+  const treeWorld = house.insideAnchor.clone();
+  // keep mesh in scene for simplicity (world coords)
+  g.position.copy(player.pos.clone().add(new THREE.Vector3(0,1.2,0)));
+  deliveryAnim = {
+    house, t:0, dur:0.75, giftMesh:g,
+    startPos:g.position.clone(),
+    endPos: treeWorld.clone().setY(0.35),
+    onDone:null
+  };
+  return g;
+}
+
 function tryDeliver(){
-  if(!player.carrying) return;
+  if(!player.carrying || deliveryAnim) return;
   for(const h of houses){
     if(h.delivered) continue;
     if(gameMode==='tutorial' && tutorialTargetHouse && h !== tutorialTargetHouse) continue;
-    const d = player.pos.distanceTo(h.anchor);
+    const dDoor = player.pos.distanceTo(h.anchor);
+    const dGate = player.pos.distanceTo(new THREE.Vector3(h.anchor.x,0,h.anchor.z)); // front zone
+    const nearChimney = h.chimneyWorld ? player.pos.distanceTo(new THREE.Vector3(h.chimneyWorld.x,0,h.chimneyWorld.z)) < (CONFIG.delivery.interactRadius + 0.8) : false;
     const deliverR = gameMode==='tutorial' ? CONFIG.tutorial.deliverRadius : (level===1 ? CONFIG.level.level1DeliverRadius : CONFIG.level.deliverRadius);
-    if(d < deliverR){
+    const canDoor = dDoor < deliverR;
+    if(canDoor || nearChimney){
       if(player.carrying.name === h.name){
-        // correct
+        // correct: get down and deliver through door/chimney to tree
+        const gift = player.carrying;
+        const usedChimney = !!(nearChimney && !canDoor);
         h.delivered=true;
         deliveredCount++;
-        // combo
         if(comboTimer > 0) combo = Math.min(combo+1, 5); else combo = 1;
-        comboTimer = 12; // seconds to keep combo
-        const gained = 100 * combo;
+        bestCombo = Math.max(bestCombo||1, combo);
+        comboTimer = 12;
+        const gained = 100 * combo + (usedChimney ? CONFIG.delivery.chimneyBonus : 0);
         score += gained;
         const tBonus = (level===1 ? CONFIG.level.level1DeliveryTimeBonus : CONFIG.level.deliveryTimeBonus);
         if(gameMode==='playing') timeLeft += tBonus;
         // visuals
         h.wishSprite.material.opacity = 0.35;
         h.ring.material.opacity = 0.9;
-        spawnBurst(new THREE.Vector3(h.anchor.x,0.8,h.anchor.z), 0x5be37a, 18, 2.5, 3.2);
-        spawnBurst(new THREE.Vector3(h.anchor.x,0.8,h.anchor.z), 0xffe066, 10, 2.0, 2.6);
+        spawnBurst(new THREE.Vector3(h.insideAnchor.x,0.8,h.insideAnchor.z), 0x5be37a, 18, 2.5, 3.2);
+        spawnBurst(new THREE.Vector3(h.insideAnchor.x,0.8,h.insideAnchor.z), 0xffe066, 10, 2.0, 2.6);
         sfxDeliver();
-        showMsg(`Delivered ${h.wish} to ${h.name}! +${gained}${gameMode==='playing'?` (+${tBonus}s)`:''} ${combo>1?`(combo x${combo})`:''}`, 1700);
+        // hide carried visual and animate gift to indoor tree
         player.carrying = null;
         carriedVisual.visible = false;
+        if(gift && gift._beam){ scene.remove(gift._beam); disposeObject(gift._beam); gift._beam=null; }
+        placeGiftAtTree(h, gift);
+        // quick "get down" feel: stop + tiny camera shake + message
+        player.speed *= 0.2; player.vel.multiplyScalar(0.2);
+        showMsg(`${usedChimney ? 'Chimney drop!' : 'Santa got down!'} ${h.wish} placed at ${h.name}'s tree. +${gained}${gameMode==='playing'?` (+${tBonus}s)`:''} ${combo>1?`(combo x${combo})`:''}`, 1800);
         updateHUD(); updateQuest();
+        // server notify for online mode
+        try{ if(window._online && window._online.enabled) window._online.sendDeliver(gift); }catch(e){}
         if(gameMode==='tutorial'){
           finishTutorial();
           return;
@@ -2717,7 +3139,6 @@ function tryDeliver(){
         sfxWrong();
         spawnBurst(new THREE.Vector3(h.anchor.x,0.8,h.anchor.z), 0xff5a4a, 10, 2.2, 2.2);
         showMsg(`Wrong house! That's ${player.carrying.name}'s ${player.carrying.wish}.${gameMode==='playing'?` -${tPen}s`:''}`, 1700);
-        // drop the gift back near player (penalty but not lost)
         dropCarriedGift();
         sfxDrop();
         updateHUD(); updateQuest();
@@ -3158,6 +3579,7 @@ function loop(now){
     }
     updateGifts(dt);
     handlePowerups(dt);
+    updateCatcher(dt);
     updateParticles(dt);
     updateDropRings(dt);
     tryPickup();
@@ -3167,6 +3589,9 @@ function loop(now){
     updateParticles(dt);
     updateEngine();
   }
+  updateSnow(dt);
+  updateHouseDeliveryFx(dt);
+  updateOnline(dt);
 
   updateCameraFollow(dt);
   updateHUD();
@@ -3198,6 +3623,7 @@ window.render_game_to_text = function(){
     houses: houses.map(h=>({name:h.name, wish:h.wish, delivered:h.delivered, x:+h.anchor.x.toFixed(1), z:+h.anchor.z.toFixed(1)})),
     activeGifts: gifts.filter(g=>g.active).map(g=>({name:g.name, wish:g.wish, x:+g.pos.x.toFixed(1), z:+g.pos.z.toFixed(1)})),
     dogs: dogs.map(d=>({x:+d.group.position.x.toFixed(1), z:+d.group.position.z.toFixed(1)})),
+    remotes: [...online.remotePlayers.entries()].map(([id,r])=>({id,x:+r.group.position.x.toFixed(1),z:+r.group.position.z.toFixed(1)})),
     powerups: powerups.filter(p=>p.active).map(p=>({type:p.type, x:+p.pos.x.toFixed(1), z:+p.pos.z.toFixed(1)})),
   };
   return JSON.stringify(payload);
@@ -3210,6 +3636,37 @@ window.advanceTime = function(ms){
     if(!running) break;
     const now = performance.now();
     // simulate 16.666ms frame
+    lastTime = lastTime || now;
+    const fakeNow = lastTime + 16.666;
+    // run one frame worth by calling logic manually
+    const dt = 1/60;
+    timeLeft -= dt;
+    if(comboTimer > 0){ comboTimer -= dt; if(comboTimer <= 0){ comboTimer=0; combo=1; } }
+    updatePlayer(dt);
+    updateDogs(dt);
+    updateHazes(dt);
+    updateGifts(dt);
+    handlePowerups(dt);
+    updateParticles(dt);
+    updateDropRings(dt);
+    tryPickup();
+    tryDeliver();
+    updateCameraFollow(dt);
+    lastTime = fakeNow;
+    if(timeLeft <= 0){ endGame(deliveredCount >= houses.length); break; }
+  }
+  updateHUD(); drawMinimap(); renderer.render(scene,camera);
+};
+
+// Initial static render for menu background
+resetGame();
+updateMenuUI();
+renderer.render(scene,camera);
+
+</script>
+</body>
+</html>
+simulate 16.666ms frame
     lastTime = lastTime || now;
     const fakeNow = lastTime + 16.666;
     // run one frame worth by calling logic manually
