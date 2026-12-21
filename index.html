@@ -447,7 +447,7 @@ body.bigText #hud .hudlabel{font-size:14px;} body.bigText #hud .hudvalue{font-si
         <button id="mpStartBtn" style="background:linear-gradient(#ffd36f,#f0a93a);color:#5a2d00;">Start (Host)</button>
       </div>
       <div class="small" id="mpStatus" style="margin-top:10px;">Not connected.</div>
-      <div class="small" style="margin-top:6px;color:#6a5644;">Vercel hosts the game only. Real-time rooms need a separate Node Socket.IO server. Add <code>?server=https://YOUR-SERVER</code> to this page URL.</div>
+      <div class="small" style="margin-top:6px;color:#6a5644;">Real-time rooms use the built-in server. If it?s waking up, wait a few seconds and try again. Local pass-the-keyboard always works.</div>
       <div class="small" id="mpPlayers" style="margin-top:6px;"></div>
     </div>
     <div class="panel">
@@ -578,9 +578,9 @@ const CONFIG = {
   delivery: { interactRadius: 4.2, chimneyBonus: 20, interiorHoldMs: 900 },
   multiplayer: {
     // Vercel is static-only for this game. Socket.IO needs a separate Node host (Render/Railway/Fly/etc).
-    // Set window.SANTARIDE_SERVER_URL or ?server=https://your-server.example before opening Play With Friends.
-    serverUrl: (new URLSearchParams(location.search).get('server') || window.SANTARIDE_SERVER_URL || ((location.hostname==='localhost'||location.hostname==='127.0.0.1') ? 'http://localhost:3001' : '')).replace(/\/$/, ''),
-    connectTimeoutMs: 3500
+    // Override with ?server=https://... or window.SANTARIDE_SERVER_URL
+    serverUrl: (new URLSearchParams(location.search).get('server') || window.SANTARIDE_SERVER_URL || ((location.hostname==='localhost'||location.hostname==='127.0.0.1') ? 'http://localhost:3001' : 'https://santas-ride.onrender.com')).replace(/\/$/, ''),
+    connectTimeoutMs: 10000
   }
 };
 
@@ -2778,7 +2778,7 @@ function ensureSocket(){
       const s = io(CONFIG.multiplayer.serverUrl, { transports:['websocket','polling'], timeout: CONFIG.multiplayer.connectTimeoutMs, reconnection: false, auth:{ playerId: online.playerId || localStorage.getItem('sr_pid') || ('p_'+Math.random().toString(36).slice(2,10)), name: online.name || 'Player' } });
       online.socket=s;
       let done=false;
-      const timer=setTimeout(()=>{ if(done) return; done=true; try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Use local pass-the-keyboard, or set a valid ?server= URL.'); reject(new Error('timeout')); }, CONFIG.multiplayer.connectTimeoutMs);
+      const timer=setTimeout(()=>{ if(done) return; done=true; try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable (may be waking up). Try again in a moment, or use local pass-the-keyboard.'); reject(new Error('timeout')); }, CONFIG.multiplayer.connectTimeoutMs);
       s.on('connect', ()=>{ if(done) return; done=true; clearTimeout(timer); online.connected=true; online.enabled=true; online.playerId = s.io?.opts?.auth?.playerId || online.playerId; try{ localStorage.setItem('sr_pid', online.playerId); localStorage.setItem('sr_name', online.name);}catch(e){} mpSetStatus('Connected to server. Create or join a room.'); hookSocket(s); resolve(s); });
       s.on('connect_error', ()=>{ if(done) return; done=true; clearTimeout(timer); try{s.close();}catch(e){} online.connected=false; mpSetStatus('Server unreachable. Local fallback available. (Set ?server=https://YOUR-SOCKETIO-SERVER)'); reject(new Error('connect_error')); });
     }catch(e){ mpSetStatus('Server unavailable. Local fallback available.'); reject(e); }
