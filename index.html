@@ -1575,6 +1575,31 @@ function disposeObject(obj){
     }
   });
 }
+function isSpotBlocked(x,z, pad=2.8){
+  for(const c of colliders){
+    if(Math.abs(x-c.x) < (c.hw + pad) && Math.abs(z-c.z) < (c.hd + pad)) return true;
+  }
+  // avoid player spawn
+  if(Math.hypot(x,z) < 7) return true;
+  return false;
+}
+function findSafeGiftSpot(sp, jitter, used){
+  for(let tries=0; tries<30; tries++){
+    const a = Math.random()*Math.PI*2;
+    const r = Math.random()*jitter;
+    const gx=clamp(sp.x + Math.cos(a)*r*2, WORLD.minX+6, WORLD.maxX-6);
+    const gz=clamp(sp.z + Math.sin(a)*r*2, WORLD.minZ+6, WORLD.maxZ-6);
+    if(!isSpotBlocked(gx,gz,2.8) && !used.some(u=>Math.hypot(u[0]-gx,u[1]-gz) < 4.2)) return [gx,gz];
+  }
+  // radial fallback
+  for(let rad=8; rad<70; rad+=6){
+    for(let a=0; a<Math.PI*2; a+=Math.PI/6){
+      const gx=Math.cos(a)*rad, gz=Math.sin(a)*rad;
+      if(!isSpotBlocked(gx,gz,2.8) && !used.some(u=>Math.hypot(u[0]-gx,u[1]-gz) < 4.2)) return [clamp(gx,WORLD.minX+6,WORLD.maxX-6),clamp(gz,WORLD.minZ+6,WORLD.maxZ-6)];
+    }
+  }
+  return [sp.x, sp.z];
+}
 function spawnGifts(){
   // clear old
   gifts.forEach(g=>{ if(g._beam){ scene.remove(g._beam); disposeObject(g._beam); } scene.remove(g.group); disposeObject(g.group); });
@@ -1585,12 +1610,12 @@ function spawnGifts(){
   // level 1: keep spawns close and central
   const spotsSrc = level===1 ? [{x:-14,z:-8},{x:14,z:-10},{x:0,z:18},{x:-10,z:16},{x:12,z:14}] : giftSpawns;
   const spots = [...spotsSrc].sort(()=>Math.random()-0.5);
+  const used=[];
   shuffled.forEach((def,i)=>{
     const sp=spots[i%spots.length];
-    const jitter = level===1 ? 1.2 : 2.5;
-    const jitterX = rand(-jitter,jitter), jitterZ=rand(-jitter,jitter);
-    const gx=clamp(sp.x+jitterX, WORLD.minX+6, WORLD.maxX-6);
-    const gz=clamp(sp.z+jitterZ, WORLD.minZ+6, WORLD.maxZ-6);
+    const jitter = level===1 ? 2.2 : 3.0;
+    const [gx,gz] = findSafeGiftSpot(sp, jitter, used);
+    used.push([gx,gz]);
     gifts.push(makeGift(def,gx,gz));
   });
 }
@@ -1900,10 +1925,10 @@ function finishTutorial(){
 }
 
 function setupLevel(fresh=false){
+  resetRuntimeState();
   spawnStreetCoins();
-  // difficulty scales with level (level 1 is generous learning round)
   const times = {1: 170, 2: 130, 3: 115, 4: 120, 5: 110, 6: 100, 7: 95};
-  timeLeft = times[level] || Math.max(70, 105 - (level-1)*5);
+  timeLeft = (times[level] || Math.max(70, 105 - (level-1)*5)) + (save.settings.assist ? 25 : 0);
   deliveredCount = 0; combo = 1; comboTimer = 0;
   player.pos.set(0,0,8); player.vel.set(0,0,0); player.dir=Math.PI; player.speed=0; player.carrying=null; player.boost=0; player.slow=0; player.invuln=0;
   playerGroup.position.copy(player.pos); playerGroup.rotation.y=player.dir;
@@ -1920,7 +1945,7 @@ function setupLevel(fresh=false){
   const names = ["", "Osu Warm-up", "Makola Madness", "Tarkwa Rush", "Market Breather", "Trotro Traffic", "Harmattan Hustle", "Christmas Eve Rush"];
   const lname = names[level] || `Level ${level}`;
   const tip = level===1 ? "Easy round: learn to ride and deliver." : (level===2 ? "Watch for potholes!" : (level===3 ? "Stray dogs on the road!" : "Go!"));
-  showMsg(`${fresh? '':'Next! '}Level ${level}: ${lname} ? ${tip}`, 2600);
+  showMsg(`${fresh? '':'Next! '}Level ${level}: ${lname} - ${tip}`, 2600);
 }
 
 function nextLevel(){
@@ -2027,7 +2052,7 @@ function beginRun(mode){
     simRunning=true;
     showMsg("Free ride: no timer. Press R to reset.", 2400);
   } else {
-    // LEVEL_INTRO -> countdown -> PLAYING (timer does not run)
+    setupLevel(true);
     simRunning=false;
     showLevelIntro(`Level ${level}: ${(["","Osu Warm-up","Makola Madness","Tarkwa Rush","Market Breather","Trotro Traffic","Harmattan Hustle","Christmas Eve Rush"][level]||'Level '+level)}`);
   }
@@ -2036,28 +2061,19 @@ function beginRun(mode){
 function startGame(startLevel=1){
   ensureAudio();
   hideMenuScreens();
-  stopRun();
-  resetRuntimeState();
   level = clamp(startLevel,1,7); score = 0;
-  setupLevel(true);
   beginRun('playing');
 }
 
 function startTutorial(){
   ensureAudio();
   hideMenuScreens();
-  stopRun();
-  resetRuntimeState();
-  setupTutorial();
   beginRun('tutorial');
 }
 
 function startFreeRide(){
   ensureAudio();
   hideMenuScreens();
-  stopRun();
-  resetRuntimeState();
-  setupFreeRide();
   beginRun('freeride');
 }
 
