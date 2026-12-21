@@ -2737,6 +2737,7 @@ if(restartLevelBtn) restartLevelBtn.addEventListener('click', ()=>{
 if(pauseMenuBtn) pauseMenuBtn.addEventListener('click', showMainMenu);
 if(pauseSettingsBtn) pauseSettingsBtn.addEventListener('click', ()=>{ const p=document.getElementById('pauseOverlay'); if(p) p.style.display='none'; window._settingsReturnToPause = true; hideMenuScreens(); settingsOverlay.style.display='flex'; updateMenuUI(); });
 document.getElementById('multiBackBtn').addEventListener('click', showMainMenu);
+window._localVersus = window._localVersus || { active:false, round:1, scores:[], level:1 };
 function startLocalVersus(levelNum=1){
   window._localVersus = { active:true, round:1, scores:[], level:levelNum };
   hideMenuScreens(); startOverlay.style.display='none';
@@ -2796,7 +2797,7 @@ function hookSocket(s){
   s.on('room:error', ({message})=>{ mpSetStatus(message||'Room error'); });
   s.on('room:start', ({room})=>{
     online.room=room; mpRenderPlayers(); hideMenuScreens(); startOverlay.style.display='none'; multiplayerOverlay.style.display='none';
-    window._localVersus.active=false; // online takes over
+    if (window._localVersus) window._localVersus.active=false; // online takes over
     level = room.level || 1;
     setSeededRandom(room.seed || null);
     startGameAtLevel(level);
