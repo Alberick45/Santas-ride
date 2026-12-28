@@ -1,0 +1,139 @@
+:root{
+  --ink:#2b1d12; --cream:#fff7e3; --brown:#5a3b1e; --red:#d63a28; --red-dark:#8c1f13;
+  --gold:#f5bb2c; --green:#1f8a4c; --safe-b:env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b130c;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);overscroll-behavior:none}
+#appRoot{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none}
+#game{display:block;width:100%;height:100%;touch-action:none}
+[hidden]{display:none!important}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--cream);font:700 24px 'Baloo 2',system-ui;z-index:50;background:#1b130c}
+
+.overlay{position:fixed;inset:0;display:flex;overflow-y:auto;z-index:20;padding:16px;
+  background:radial-gradient(ellipse at center,rgba(20,10,4,.15),rgba(20,10,4,.6))}
+.card{margin:auto;width:min(720px,100%);background:linear-gradient(180deg,#fffaf0,#f8e6bd);border:4px solid var(--brown);
+  border-radius:26px;padding:clamp(16px,3vw,30px);box-shadow:0 24px 60px rgba(0,0,0,.45);animation:rise .35s cubic-bezier(.2,1.3,.4,1)}
+.card.narrow{width:min(520px,100%)}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.96)}}
+#menuOverlay{background:linear-gradient(90deg,rgba(20,10,4,.72),rgba(20,10,4,0) 65%)}
+#menuOverlay .card{margin:auto auto auto 3vw;width:min(440px,100%)}
+h1{font-family:'Lilita One',cursive;font-weight:400;font-size:clamp(30px,6vw,54px);line-height:1;margin:0 0 6px;color:var(--red);text-shadow:0 3px 0 #f6d36a}
+h3{margin:0 0 8px;color:#7a2d1d}
+.eyebrow{margin:0 0 4px;font-weight:800;color:#a06200;letter-spacing:1.2px;text-transform:uppercase;font-size:13px}
+.sub{font-weight:800;color:#2f6a3a;margin:0 0 14px;font-size:clamp(14px,2vw,18px)}
+.small{font-size:14px;color:#6a5039;font-weight:700;margin:8px 0 0}
+.panel{background:rgba(255,255,255,.55);border:2px solid rgba(90,59,30,.18);border-radius:16px;padding:12px 16px;margin-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 12px}
+ul{margin:0;padding-left:20px;line-height:1.45}
+kbd{background:#2f2a24;color:#fff;border-radius:6px;padding:1px 7px;font:800 13px system-ui}
+
+button{font:800 18px 'Baloo 2',system-ui,sans-serif;border:0;border-radius:14px;padding:10px 20px;cursor:pointer;
+  background:linear-gradient(#ffe89a,#f2c25c);color:#4f2a05;box-shadow:0 5px 0 #b98422;transition:transform .08s,filter .15s}
+button:hover{filter:brightness(1.07)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #b98422}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2f7fc0;outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}
+button.primary{background:linear-gradient(#ee5240,#bd2a1b);color:#fff8ea;box-shadow:0 5px 0 var(--red-dark);font-family:'Lilita One',cursive;font-weight:400;font-size:24px}
+button.quiet{background:linear-gradient(#7d9cba,#547190);color:#fff;box-shadow:0 5px 0 #354d66}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-weight:800;color:#5a3a1e;font-size:14px}
+input[type=text],select{font:700 14px 'Baloo 2',system-ui;padding:7px 10px;border-radius:10px;border:2px solid #dcc48d;background:#fffdf5;color:var(--ink);min-width:0;width:58%}
+input[type=range]{width:52%}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
+
+#levelGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:12px}
+.level-card{display:flex;flex-direction:column;align-items:center;padding:10px 6px}
+.level-card b{font:400 32px 'Lilita One',cursive}
+.level-card span{font-size:13px;line-height:1.1;min-height:30px}
+.level-card i{font-style:normal;color:#b56a00;letter-spacing:2px}
+
+#endStars{display:flex;justify-content:center;gap:12px;font-size:58px;line-height:1;margin:4px 0}
+#endStars span{color:#d9c9a2;animation:star .5s backwards cubic-bezier(.2,2,.4,1)}
+#endStars span.on{color:var(--gold);text-shadow:0 4px 0 #b5780d}
+@keyframes star{from{opacity:0;transform:scale(0) rotate(-90deg)}}
+.statline{display:flex;justify-content:space-between;gap:16px;padding:5px 2px;border-bottom:1px dashed rgba(90,59,30,.25);font-weight:700}
+.statline b{color:var(--red);font-size:19px}
+.room-code{font:400 24px 'Lilita One',cursive;color:var(--red);margin-top:8px}
+
+.story{display:flex;gap:14px;align-items:flex-start;font-size:18px;line-height:1.5}
+#storyPortrait{font-size:52px;line-height:1}
+
+#hud{position:fixed;left:12px;right:12px;top:max(10px,env(safe-area-inset-top));z-index:10;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.stat{background:rgba(255,247,227,.92);border:2px solid var(--brown);border-radius:14px;padding:4px 12px;min-width:74px;box-shadow:0 5px 14px rgba(0,0,0,.25)}
+.stat small{display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8a6440}
+.stat b{font:400 24px/1.1 'Lilita One',cursive;font-variant-numeric:tabular-nums}
+.stat b.bad{color:var(--red);display:inline-block;animation:throb .6s infinite alternate}
+@keyframes throb{to{transform:scale(1.2)}}
+#comboBar{height:4px;background:var(--green);border-radius:4px;transform-origin:left;transform:scaleX(0)}
+#pauseBtn{pointer-events:auto;margin-left:auto;align-self:flex-start;padding:8px 16px}
+
+#message{position:fixed;left:50%;top:clamp(92px,15vh,140px);z-index:12;transform:translate(-50%,-8px);opacity:0;pointer-events:none;
+  background:rgba(35,22,12,.86);color:#fff8e8;border-radius:999px;padding:8px 20px;font-weight:800;font-size:18px;text-align:center;width:max-content;max-width:92vw;transition:opacity .2s,transform .2s}
+#message.show{opacity:1;transform:translate(-50%,0)}
+#banner{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:13;pointer-events:none;opacity:0;
+  font:400 clamp(70px,18vw,170px) 'Lilita One',cursive;color:#fff;-webkit-text-stroke:5px var(--red-dark);paint-order:stroke fill;text-shadow:0 8px 24px rgba(0,0,0,.4)}
+#banner.pop{animation:pop .85s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+.popup{position:fixed;z-index:14;transform:translate(-50%,-50%);pointer-events:none;font:400 30px 'Lilita One',cursive;color:#ffe25a;
+  -webkit-text-stroke:5px #4a2a05;paint-order:stroke fill;animation:float 1.2s ease-out forwards;white-space:pre}
+.popup.bad{color:#ff6a55}
+@keyframes float{to{transform:translate(-50%,-190%);opacity:0}}
+#arrow,#tossHint,#skipHint{position:fixed;left:50%;transform:translateX(-50%);z-index:11;pointer-events:none;white-space:nowrap;
+  background:rgba(35,22,12,.82);color:#fff8e8;border-radius:999px;padding:5px 14px;font-weight:800;font-size:15px}
+#arrow{bottom:calc(14px + var(--safe-b))}
+#tossHint{bottom:calc(56px + var(--safe-b));background:var(--green)}
+#skipHint{bottom:calc(14px + var(--safe-b))}
+
+#quest{position:fixed;left:12px;bottom:calc(12px + var(--safe-b));z-index:10;width:min(310px,44vw);pointer-events:none;
+  background:rgba(255,247,227,.92);border:2px solid var(--brown);border-radius:16px;padding:10px 14px;box-shadow:0 5px 14px rgba(0,0,0,.25)}
+#questText{font-weight:800;font-size:18px;line-height:1.2}
+#questHint{font-size:13px;color:#6a5039;line-height:1.3;margin-top:4px}
+#minimapWrap{position:fixed;right:12px;bottom:calc(12px + var(--safe-b));z-index:10;pointer-events:none;
+  background:var(--cream);border:2px solid var(--brown);border-radius:16px;padding:5px;box-shadow:0 5px 14px rgba(0,0,0,.25);line-height:0}
+#minimap{width:clamp(96px,19vmin,200px);height:auto;border-radius:11px}
+#fps{position:fixed;right:8px;top:86px;z-index:25;background:rgba(0,0,0,.6);color:#9f9;font:700 12px monospace;padding:4px 8px;border-radius:6px;pointer-events:none}
+
+#touchControls{position:fixed;left:0;right:0;bottom:calc(10px + var(--safe-b));z-index:15;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none;--s:1}
+body[data-controls=small] #touchControls{--s:.82}
+body[data-controls=large] #touchControls{--s:1.2}
+#joystickZone{position:relative;width:calc(140px*var(--s));height:calc(140px*var(--s));border-radius:50%;pointer-events:auto;touch-action:none;
+  background:rgba(255,247,227,.28);border:3px solid rgba(255,247,227,.65)}
+#joyKnob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(255,247,227,.92);border:3px solid var(--brown);pointer-events:none}
+.pad{display:grid;grid-template-columns:auto auto;gap:10px;pointer-events:auto}
+.touchBtn{width:calc(70px*var(--s));height:calc(70px*var(--s));padding:0;border-radius:50%;background:rgba(255,247,227,.85);border:3px solid var(--brown);box-shadow:none;font-size:calc(22px*var(--s));touch-action:none}
+.touchBtn.active{background:var(--gold)}
+.touchBtn.ready{background:#57e07f;animation:throb .5s infinite alternate}
+#btnBrake{grid-column:2;font-size:calc(15px*var(--s))}
+
+/* room for the touch controls */
+body:has(#touchControls:not([hidden])) #quest{top:92px;bottom:auto;width:min(260px,60vw)}
+body:has(#touchControls:not([hidden])) #minimapWrap{top:92px;bottom:auto}
+body:has(#touchControls:not([hidden])) #arrow{bottom:calc(170px + var(--safe-b))}
+body:has(#touchControls:not([hidden])) #tossHint{display:none}
+
+body.bigText #quest{font-size:120%}
+body.bigText #questText{font-size:22px}
+body.bigText #questHint{font-size:17px}
+body.bigText .stat b{font-size:30px}
+body.bigText label,body.bigText li{font-size:18px}
+
+@media (max-width:640px),(max-height:520px){
+  .stat{min-width:0;padding:2px 8px;border-radius:10px}
+  .stat b{font-size:17px}
+  .stat small{font-size:8px}
+  .stat.wide-only{display:none}
+  #quest{padding:6px 10px}
+  #questText{font-size:14px}
+  #questHint{display:none}
+  #minimap{width:92px}
+  body:has(#touchControls:not([hidden])) #quest,body:has(#touchControls:not([hidden])) #minimapWrap{top:60px}
+  #message{font-size:14px;top:150px}
+  .card{padding:14px}
+  button{font-size:15px;padding:8px 14px}
+  button.primary{font-size:19px}
+  #menuOverlay .card{margin:auto}
+}
+@media (prefers-reduced-motion:reduce){.card,#endStars span{animation:none}}

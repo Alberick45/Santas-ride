@@ -38,7 +38,15 @@ function leaveRoom(socket){
     if(next) r.hostId = next.id; else { rooms.delete(code); return; }
   }
   r.updatedAt=now();
+  finishIfDone(r);
   io.to(code).emit('room:update', publicRoom(r));
+}
+function finishIfDone(r){
+  if(r.state!=='playing') return false;
+  const active=[...r.players.values()].filter(x=>x.connected);
+  if(!active.length || !active.every(x=>x.finished)) return false;
+  r.state='results'; io.to(r.code).emit('room:results', {room:publicRoom(r)});
+  return true;
 }
 
 io.on('connection', (socket)=>{
@@ -121,9 +129,7 @@ io.on('connection', (socket)=>{
     const r = rooms.get(socket.data.roomCode); if(!r) return;
     const p=r.players.get(socket.data.playerId); if(!p) return;
     p.finished=true; r.updatedAt=now();
-    const allDone=[...r.players.values()].filter(x=>x.connected).every(x=>x.finished);
-    if(allDone){ r.state='results'; io.to(r.code).emit('room:results', {room:publicRoom(r)}); }
-    else io.to(r.code).emit('room:update', publicRoom(r));
+    if(!finishIfDone(r)) io.to(r.code).emit('room:update', publicRoom(r));
   });
 
   socket.on('disconnect', ()=> leaveRoom(socket));
