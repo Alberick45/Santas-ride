@@ -24,6 +24,7 @@ const skyUniforms = {
   sunColor: { value: new THREE.Color() },
   sunDir: { value: new THREE.Vector3(0, 1, 0) },
   night: { value: 0 },
+  time: { value: 0 },
 };
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(400, 32, 20),
@@ -34,15 +35,25 @@ const sky = new THREE.Mesh(
     fog: false,
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 top, low, sunColor, sunDir; uniform float night; varying vec3 vDir;
+    fragmentShader: `uniform vec3 top, low, sunColor, sunDir; uniform float night, time; varying vec3 vDir;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        float a = hash(vec3(i, 1.0)), b = hash(vec3(i + vec2(1.0, 0.0), 1.0)), c = hash(vec3(i + vec2(0.0, 1.0), 1.0)), e = hash(vec3(i + 1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, e, f.x), f.y); }
       void main(){
         vec3 d = normalize(vDir);
         vec3 col = mix(low, top, pow(clamp(d.y, 0.0, 1.0), 0.55));
         float s = max(dot(d, normalize(sunDir)), 0.0);
         col += sunColor * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.28);
+        col = mix(col, sunColor, pow(s, 3.0) * 0.35 * (1.0 - clamp(d.y * 2.0, 0.0, 1.0)));
+        vec2 q = d.xz / (max(d.y, 0.0) + 0.16) * 1.7 + vec2(time * 0.012, time * 0.004);
+        float c = n2(q) * 0.52 + n2(q * 2.1) * 0.27 + n2(q * 4.3) * 0.14 + n2(q * 8.7) * 0.07;
+        float cover = smoothstep(0.5, 0.78, c) * smoothstep(0.02, 0.2, d.y);
+        vec3 cloud = mix(low, vec3(1.0), 0.55) + sunColor * (0.12 + pow(s, 5.0) * 0.5);
+        cloud *= mix(1.0, 0.16, night) * (1.05 - 0.25 * smoothstep(0.65, 0.95, c));
         vec3 cell = floor(d * 190.0);
         col += vec3(step(0.9972, hash(cell)) * night * smoothstep(0.05, 0.3, d.y));
+        col = mix(col, cloud, cover * 0.85);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -156,6 +167,7 @@ addEventListener('orientationchange', () => setTimeout(resize, 120));
 
 export function render() {
   sky.position.copy(camera.position);
+  skyUniforms.time.value = performance.now() / 1000;
   if (useBloom) composer.render();
   else renderer.render(scene, camera);
 }

@@ -52,6 +52,25 @@ function material(colorCanvas, size, { bump = 2, rough = 0.95, tint = true, meta
   return m;
 }
 
+function vary(m, amount) {
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec2 vGv;\n' + shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\n vGv = (modelMatrix * vec4(transformed, 1.0)).xz;',
+    );
+    shader.fragmentShader = `varying vec2 vGv;
+      float gvHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float gvNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(gvHash(i), gvHash(i + vec2(1.0, 0.0)), f.x), mix(gvHash(i + vec2(0.0, 1.0)), gvHash(i + 1.0), f.x), f.y); }
+    ` + shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+       diffuseColor.rgb *= 1.0 + (gvNoise(vGv * 0.09) * 0.65 + gvNoise(vGv * 0.31) * 0.35 - 0.5) * ${amount.toFixed(2)};`,
+    );
+  };
+  m.customProgramCacheKey = () => `vary-${amount}`;
+}
+
 function speckle(ctx, size, base, n, spread, grain = 2) {
   ctx.fillStyle = `rgb(${base})`;
   ctx.fillRect(0, 0, size, size);
@@ -113,5 +132,8 @@ export function makeMaterials() {
     blotches(ctx, S, 40, 6, 40, () => 'rgba(130,70,30,0.12)');
     out.metal = material(c, S, { bump: 4, rough: 0.55, metal: 0.3 });
   }
+  vary(out.earth, 0.6);
+  vary(out.asphalt, 0.35);
+  vary(out.paving, 0.3);
   return out;
 }

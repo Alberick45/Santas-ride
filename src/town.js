@@ -55,7 +55,7 @@ export function buildTown(scene) {
   });
 
   const root = new THREE.Group();
-  const b = new Builder();
+  const b = new Builder({ ao: true });
   const colliders = []; // {x,z,hw,hd}
   const houses = [];
   const lamps = [];
@@ -406,6 +406,21 @@ export function buildTown(scene) {
   })();
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const poolGeo = new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
+  const beamTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, 'rgba(255,214,140,1)');
+    grad.addColorStop(1, 'rgba(255,200,110,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  beamMat.visible = false;
+  const beamGeo = new THREE.ConeGeometry(2.6, 5.7, 20, 1, true).translate(0, -2.85, 0);
   const streetLamp = (x, z, dx, dz) => {
     b.cyl(0.11, 0.16, 6, 0x555d63, [x, 3, z]);
     b.box(Math.abs(dx) * 1.6 + 0.12, 0.12, Math.abs(dz) * 1.6 + 0.12, 0x555d63, [x + dx * 0.8, 5.95, z + dz * 0.8]);
@@ -414,6 +429,9 @@ export function buildTown(scene) {
     pool.position.set(x + dx * 1.8, 0.09, z + dz * 1.8);
     root.add(pool);
     lamps.push(pool);
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set(x + dx * 1.55, 5.75, z + dz * 1.55);
+    root.add(beam);
     collide(x, z, 0.2, 0.2);
   };
   for (const v of [-54, -22, 22, 54]) {
@@ -468,6 +486,8 @@ export function buildTown(scene) {
       glow = g;
       windowMat.emissiveIntensity = g * 1.1;
       poolMat.opacity = g * 0.55;
+      beamMat.opacity = g * 0.2;
+      beamMat.visible = g > 0.3;
     },
     update(time) {
       windTime.value = time;

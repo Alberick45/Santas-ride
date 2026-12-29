@@ -1,6 +1,6 @@
 // Jointed, procedurally animated people and animals. All face +Z.
 import * as THREE from 'three';
-import { model } from './kit.js';
+import { model, contactShadow } from './kit.js';
 import { damp } from './util.js';
 
 function joint(parent, x, y, z, build) {
@@ -11,8 +11,9 @@ function joint(parent, x, y, z, build) {
   return g;
 }
 
-export function makeHumanoid({ shirt = 0x2f78c4, pants = 0x2f3440, skin = 0x7a4a2e, hair = 0x17110d, santa = false, dress = false, hat = null, sack = false, scale = 1 } = {}) {
+export function makeHumanoid({ shirt = 0x2f78c4, pants = 0x2f3440, skin = 0x7a4a2e, hair = 0x17110d, santa = false, dress = false, hat = null, sack = false, scale = 1, grounded = true } = {}) {
   const root = new THREE.Group();
+  if (grounded) root.add(contactShadow(1.1, 1.1));
   root.scale.setScalar(scale);
   const top = santa ? 0xc92a22 : shirt;
   const legs = santa ? 0xb5231c : pants;
@@ -165,6 +166,7 @@ export function makeHumanoid({ shirt = 0x2f78c4, pants = 0x2f3440, skin = 0x7a4a
 
 export function makeQuadruped({ body = 0xb07a4a, dark = 0x6f4a2c, goat = false } = {}) {
   const root = new THREE.Group();
+  root.add(contactShadow(0.9, 1.5));
   const trunk = joint(root, 0, 0.66, 0, (b) => {
     b.capsule(goat ? 0.28 : 0.23, 0.55, body, [0, 0, 0], { r: [Math.PI / 2, 0, 0] });
     if (goat) b.ball(0.2, 0xf0e8da, [0.1, 0.1, -0.15], { s: [1.1, 0.8, 1.4] });

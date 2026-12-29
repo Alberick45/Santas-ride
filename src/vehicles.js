@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { model, paintMat, glowMat, signBoard } from './kit.js';
+import { model, paintMat, glowMat, signBoard, contactShadow } from './kit.js';
 import { makeHumanoid } from './characters.js';
 import { clamp, damp } from './util.js';
 
@@ -75,7 +75,7 @@ export function makeAboboyaa({ paint = 0xc8281e, coat } = {}) {
     return w;
   });
 
-  const rider = makeHumanoid({ santa: true, skin: 0x8a5436, ...coat });
+  const rider = makeHumanoid({ santa: true, skin: 0x8a5436, ...coat, grounded: false });
   rider.root.position.set(0, 0.46, 0.05);
   chassis.add(rider.root);
 
@@ -97,7 +97,7 @@ export function makeAboboyaa({ paint = 0xc8281e, coat } = {}) {
   lamp.target.position.set(0, 0, 11);
   const fill = new THREE.PointLight(0xffd9a8, 0, 12, 1.6);
   fill.position.set(0, 4.5, -3);
-  root.add(lamp, lamp.target, fill);
+  root.add(lamp, lamp.target, fill, contactShadow(3.2, 5.4));
 
   let lean = 0, pitch = 0, steerVis = 0, bounce = 0, bounceVel = 0, spin = 0;
 
@@ -161,7 +161,7 @@ export function makeCar(kind, hex) {
       b.box(0.28, 0.18, 0.06, 0xd9261a, [s * wid * 0.34, 1.05, -len / 2 - 0.01], { mat: glowMat });
     }
   });
-  root.add(body);
+  root.add(body, contactShadow(wid * 1.6, len * 1.35));
   if (trotro) {
     const slogans = ['GOD IS GOOD', 'SEA NEVER DRY', 'STILL NYAME', 'NO HURRY IN LIFE'];
     const s = signBoard(slogans[Math.floor(Math.random() * slogans.length)], 2.0, 0.36, { bg: '#1f5f35', fg: '#fff6c9', border: '#f2d24b' });
